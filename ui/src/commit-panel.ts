@@ -758,7 +758,8 @@ export class CommitPanel {
     // A press on a file of a multiple selection keeps the selection, so that a drag moves all of the
     // files. A click without a drag then selects that file only.
     let keepForDrag = false;
-    if (depth !== undefined) row.style.paddingLeft = `${24 + depth * 20}px`;
+    // A file has no twisty. The extra 16 px puts its checkbox under the checkboxes of the folders at its level.
+    if (depth !== undefined) row.style.paddingLeft = `${40 + depth * 20}px`;
     row.addEventListener("mousedown", (e) => {
       keepForDrag = false;
       if (e.button !== 0 || (e.target as HTMLElement).tagName === "INPUT") return;
