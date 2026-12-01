@@ -1,4 +1,4 @@
-// UI scenario for the options of the log: the Regex and Match Case options of the text filter, No Merges,
+// UI scenario for the options of the log: a hash in the text filter, the Regex and Match Case options of the text filter, No Merges,
 // the highlighters (my commits, merge commits, the current branch), Commit Timestamp and Go to Child.
 // Start the dev server first (see README). Build a fresh repository with make-demo-repo.sh, then:
 // node e2e/log-options.mjs <repo> <screenshot-dir>.
@@ -33,6 +33,17 @@ const viewOption = async (label) => {
 await page.goto(`${process.env.GITTOR_E2E_URL ?? "http://127.0.0.1:5174"}/?repo=${encodeURIComponent(repo)}`);
 await page.waitForSelector(".log-row", { timeout: 30000 });
 const all = await count();
+
+// A hash in the text field: the filter of the input shows its commit, and Enter goes to the commit in the
+// full log.
+const mathOid = git("log", "--all", "--format=%H", "--grep=Add math module");
+await page.click(".filter-text");
+await page.keyboard.type(mathOid.slice(0, 8).toUpperCase(), { delay: 30 });
+await within("the filter shows the commit of the hash", async () => JSON.stringify(await subjects()) === JSON.stringify(["Add math module"]));
+await page.keyboard.press("Enter");
+await within("Enter shows the full log and selects the commit", async () =>
+  (await count()) === all && ((await page.textContent(".log-row.selected .subject-text").catch(() => "")) ?? "") === "Add math module");
+check("Enter clears the text field", (await page.inputValue(".filter-text")) === "");
 
 // A fixed string does not take a pattern; with Regex it does.
 await page.fill(".filter-text", "Add (math|a binary)");

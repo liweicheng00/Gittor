@@ -111,7 +111,7 @@ window.addEventListener("focus", () => {
   scheduler.request("files");
 });
 
-filterBar.onChange = () => void reloadView();
+filterBar.onChange = () => reloadView();
 filterBar.onJump = (q) => jumpToOid(q, true);
 log.onRowsLoaded = (rows) => {
   const before = authors.size;

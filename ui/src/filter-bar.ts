@@ -34,7 +34,7 @@ export class FilterBar {
   private authors: HTMLDataListElement;
   private value: LogFilter = emptyFilter();
   private timer = 0;
-  onChange: (f: LogFilter) => void = () => {};
+  onChange: (f: LogFilter) => void | Promise<void> = () => {};
   /** Called on Enter in the text box; returns true when the text was a commit that the log jumped to. */
   onJump: (query: string) => Promise<boolean> = async () => false;
 
@@ -62,10 +62,15 @@ export class FilterBar {
       if (e.key !== "Enter") return;
       clearTimeout(this.timer);
       const q = this.text.value.trim();
-      if (/^[0-9a-f]{4,40}$/i.test(q) && (await this.onJump(q))) {
-        this.text.value = "";
-        this.update({ text: "" });
-        return;
+      // A hash goes to its commit in the log without the text filter. The filter of the input event can
+      // already be on: take it off first.
+      if (/^[0-9a-f]{4,40}$/i.test(q)) {
+        if (this.value.text) await this.set({ ...this.value, text: "" }, true);
+        if (await this.onJump(q)) {
+          this.text.value = "";
+          return;
+        }
+        this.text.value = q;
       }
       this.update({ text: q });
     });
@@ -148,7 +153,8 @@ export class FilterBar {
     this.set(next, true);
   }
 
-  set(f: LogFilter, notify: boolean) {
+  /** Sets the filter. With `notify`, the promise ends when the log has loaded again. */
+  async set(f: LogFilter, notify: boolean) {
     this.value = f;
     if (this.text.value.trim() !== f.text) this.text.value = f.text;
     if (this.author.value.trim() !== f.author) this.author.value = f.author;
@@ -170,7 +176,7 @@ export class FilterBar {
     this.branchBtn.title = f.branches.join(", ");
     this.branchClear.hidden = f.branches.length === 0 && !f.noMerges;
     this.clear.hidden = !(f.branches.length || f.author || f.text || f.path || f.since || f.noMerges);
-    if (notify) this.onChange(f);
+    if (notify) await this.onChange(f);
   }
 
   setInfo(text: string) {

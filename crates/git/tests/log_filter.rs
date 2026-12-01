@@ -1,4 +1,4 @@
-//! The text options of the log filter: a regular expression, the same case, and no merge commits.
+//! The text options of the log filter: a regular expression, the same case, no merge commits, and a hash.
 
 use gittor_git::{LogFilter, Repo};
 use std::path::Path;
@@ -32,5 +32,12 @@ fn regex_match_case_and_no_merges() {
     assert_eq!(count(LogFilter { match_case: true, ..text("Fix") }), 2, "the same case only");
     assert_eq!(count(LogFilter { no_merges: true, ..text("fix") }), 2, "no merge commits");
     assert!(LogFilter { no_merges: true, ..Default::default() }.needs_git());
+
+    // A text of hex digits also matches the start of a hash, in either case.
+    let docs = git(&dir, &["rev-parse", "main~1"]);
+    let found = repo.matching_commits(&text(&docs[..8].to_uppercase()), &[]).unwrap();
+    assert_eq!(found.len(), 1, "the short hash finds the commit");
+    assert_eq!(count(text(&docs)), 1, "the full hash finds the commit");
+    assert_eq!(count(LogFilter { no_merges: true, ..text(&git(&dir, &["rev-parse", "main"])[..8]) }), 0, "other filters still apply");
     let _ = std::fs::remove_dir_all(&dir);
 }

@@ -628,7 +628,18 @@ impl Repo {
         }
         let argv: Vec<&str> = args.iter().map(String::as_str).collect();
         let raw = self.git(&argv)?;
-        Ok(String::from_utf8_lossy(&raw).lines().filter_map(unhex).collect())
+        let mut found: std::collections::HashSet<[u8; 20]> = String::from_utf8_lossy(&raw).lines().filter_map(unhex).collect();
+        // A text of 4 to 40 hex digits also matches the commits whose hash starts with it.
+        let text = filter.text.trim().to_ascii_lowercase();
+        if (4..=40).contains(&text.len()) && text.bytes().all(|b| b.is_ascii_hexdigit()) {
+            let no_text: Vec<&str> = match argv.iter().position(|a| a.starts_with("--grep=")) {
+                Some(i) => argv.iter().enumerate().filter(|&(j, _)| j != i && j != i - 1).map(|(_, a)| *a).collect(),
+                None => argv,
+            };
+            let raw = self.git(&no_text)?;
+            found.extend(String::from_utf8_lossy(&raw).lines().filter(|l| l.starts_with(&text)).filter_map(unhex));
+        }
+        Ok(found)
     }
 
     pub fn commit_full(&self, oid: &str) -> Result<CommitFull> {
