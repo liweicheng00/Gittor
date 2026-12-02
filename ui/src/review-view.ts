@@ -37,6 +37,10 @@ export interface ReviewCallbacks {
   fetch: (branch: string) => Promise<void>;
   /** Starts a review of a branch: the dialog asks for its base. */
   start: (branch: string) => void;
+  /** The branches that can be the base of a review of `branch`, in groups. */
+  bases: (branch: string) => PickerSection[];
+  /** Changes the base (the target branch) of a review. */
+  setBase: (branch: string, base: string) => Promise<void>;
   /** Opens the Interactive Rebase editor for the commits of the branch from `oldest` to its tip. */
   rebase: (branch: string, oldest: string) => void;
 }
@@ -81,6 +85,16 @@ export async function openReview(branch: string, cb: ReviewCallbacks, path?: str
   );
   const switcher = switcherBtn.el;
   switcher.title = "Switch to another review, or start one";
+  // The base (the target branch) of the review. A pick changes it, and the review loads again.
+  const baseBtn = branchButton(
+    "review-base",
+    () => cb.bases(current).map(([title, items]): PickerSection => [title, items.map((i) => ({ ...i, current: i.value === baseOf() }))]),
+    (b) => {
+      if (b === baseOf()) return;
+      void cb.setBase(current, b).then(load, (e) => toast(String(e).replace(/^Error: /, ""), "error"));
+    },
+  );
+  baseBtn.el.title = "Target branch";
   const info = h("span", { class: "muted-inline review-info" });
   const finishBtn = h("button", { class: "tb-button primary review-merge" }, "Merge…");
   const closeBtn = h("button", { class: "tb-button" }, "Close");
@@ -126,7 +140,7 @@ export async function openReview(branch: string, cb: ReviewCallbacks, path?: str
   const win = h(
     "div",
     { class: "history-window review-window", role: "dialog", "aria-label": "Review" },
-    h("div", { class: "merge-header compare-header" }, h("b", {}, "Review"), switcher, info, h("span", { class: "spacer" }), ideBtn, finishBtn, closeBtn),
+    h("div", { class: "merge-header compare-header" }, h("b", {}, "Review"), switcher, h("span", { class: "review-arrow", "aria-label": "into" }, "→"), baseBtn.el, info, h("span", { class: "spacer" }), ideBtn, finishBtn, closeBtn),
     status,
     body,
   );
@@ -181,9 +195,10 @@ export async function openReview(branch: string, cb: ReviewCallbacks, path?: str
   d.onNextFile = () => void select(Math.min(rows.length - 1, selected + 1));
   d.onPrevFile = () => void select(Math.max(0, selected - 1));
 
+  const baseOf = () => cb.list().find((r) => r.branch === current)?.base ?? detail?.summary.base ?? "";
   const fillSwitcher = () => {
-    const base = cb.list().find((r) => r.branch === current)?.base ?? detail?.summary.base ?? "";
-    switcherBtn.set(base ? `${current} → ${base}` : current);
+    switcherBtn.set(current);
+    baseBtn.set(baseOf());
   };
 
   const revs = (): { l: RevSpec; r: RevSpec } | null => {

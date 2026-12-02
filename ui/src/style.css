@@ -842,6 +842,8 @@ textarea.dialog-input { font-family: var(--mono, ui-monospace, monospace); font-
 .review-progress { height: 3px; background: var(--border); border-radius: 2px; overflow: hidden; margin-top: 2px; }
 .review-progress-bar { height: 100%; background: var(--added); }
 .review-window .merge-header .review-switcher { max-width: 360px; }
+.review-window .merge-header .review-base { max-width: 240px; }
+.review-arrow { color: var(--muted); }
 .review-info { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .review-status { padding: 4px 12px; border-bottom: 1px solid var(--border); font-size: 12px; display: flex; gap: 10px; flex-wrap: wrap; }
 .review-commits { overflow: auto; min-height: 0; }

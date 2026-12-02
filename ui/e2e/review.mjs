@@ -226,6 +226,18 @@ check("the switcher lists the reviews first", ((await text(".branch-picker .menu
 await shot("rv1c-review-switcher");
 await page.click(".branch-picker .menu-item:has-text('feature/cli → main')");
 await within("the switcher opens the first review", async () => (await files()) === "cli.rs");
+// The target branch of the open review: a pick changes it, and the review loads again.
+check("the base button shows the target branch", (await text(".review-base .branch-button-label")) === "main");
+await page.click(".review-base");
+await page.waitForSelector(".branch-picker");
+await page.click(".branch-picker .menu-item:has(.menu-label:text-is('fix/readme')) >> nth=0");
+await within("a new target branch shows in the window and in the tab", async () =>
+  (await text(".review-base .branch-button-label")) === "fix/readme" && (await text(".review-status")).includes("fix/readme") && (await text(".review-row:has-text('feature/cli')")).includes("→ fix/readme"));
+await shot("rv1c2-target-branch");
+await page.click(".review-base");
+await page.waitForSelector(".branch-picker");
+await page.click(".branch-picker .menu-item:has(.menu-label:text-is('main')) >> nth=0");
+await within("the target branch goes back to main", async () => (await text(".review-base .branch-button-label")) === "main" && (await text(".review-status")).includes("main"));
 await page.keyboard.press("Escape");
 await within("the tab lists both reviews", async () => (await page.$$(".review-row")).length === 2);
 check("the tab counts the open reviews", (await text(".lp-tab[aria-label^='Reviews']")).includes("2"));

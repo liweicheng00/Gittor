@@ -110,6 +110,12 @@ export async function openReviewWindow(branch: string) {
       return branchSections().map(([title, items]): PickerSection => [title, items.filter((i) => !reviewed.has(i.value)).map((i) => ({ ...i, current: false }))]);
     },
     start: (b) => void startReview(b),
+    bases: (b) => branchSections(b),
+    setBase: async (b, base) => {
+      await fetchRemoteBranches([base]);
+      await api.reviewEdit({ action: "start", branch: b, base });
+      await loadReviews();
+    },
     rebase: (b, oldest) => void rebaseReviewed(b, oldest),
     openInIde: () => void openProjectInEditor(),
     fetch: (b) => fetchRemoteBranches([b, ...reviewPanel.all.filter((r) => r.branch === b).map((r) => r.base)]),
@@ -118,7 +124,7 @@ export async function openReviewWindow(branch: string) {
 }
 
 async function changeBase(r: ReviewSummary) {
-  const f = await formDialog(`Base of ${r.branch}`, [{ key: "base", label: "Into (base)", type: "branch", value: r.base, sections: () => branchSections(r.branch) }], "Change");
+  const f = await formDialog(`Target Branch of ${r.branch}`, [{ key: "base", label: "Into (base)", type: "branch", value: r.base, sections: () => branchSections(r.branch) }], "Change");
   if (!f) return;
   await api.reviewEdit({ action: "start", branch: r.branch, base: String(f.base) });
   await loadReviews();
@@ -131,7 +137,7 @@ reviewPanel.onMenu = (r, e) =>
   showMenu(e.clientX, e.clientY, [
     { label: "Open Review", action: () => void openReviewWindow(r.branch) },
     { label: `Merge into ${r.base}…`, disabled: !r.exists || r.merged || r.baseIsRemote, action: () => void finishReview(r.branch) },
-    { label: "Change the Base…", action: () => void changeBase(r) },
+    { label: "Change the Target Branch…", action: () => void changeBase(r) },
     { separator: true },
     {
       label: "Remove Review…",
