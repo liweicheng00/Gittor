@@ -300,9 +300,9 @@ export async function openCompare(leftRef: string, rightRef: string, cb: Compare
     }
     walkTree(buildTree(files.map((c, index) => ({ path: c.path, index }))), collapsed, {
       dir: (label, full, depth, open, count) => {
-        // The notes of a folder: the sum of its files.
+        // The notes of a closed folder: the sum of its files. An open folder shows its files with their counts.
         let notes = 0;
-        for (const [p, n] of noteCounts) if (p.startsWith(full.endsWith("/") ? full : `${full}/`)) notes += n;
+        if (!open) for (const [p, n] of noteCounts) if (p.startsWith(full.endsWith("/") ? full : `${full}/`)) notes += n;
         out.push({ key: `d:${full}`, sig: JSON.stringify([label, depth, open, count, notes]), build: () => {
         const row = h(
           "div",

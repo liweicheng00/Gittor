@@ -160,14 +160,15 @@ export class FilesPanel {
     const s = this.status.get(full) ?? "";
     return {
       key: `d:${full}`,
-      sig: `${name}|${depth}|${isOpen}|${s}|${this.notes.get(full) ?? 0}`,
+      sig: `${name}|${depth}|${isOpen}|${s}|${isOpen ? 0 : (this.notes.get(full) ?? 0)}`,
       build: () => {
         const row = h(
           "div",
           { class: "files-row files-dir", "data-dir": full, role: "treeitem", "aria-expanded": String(isOpen), title: full.slice(0, -1), style: { paddingLeft: `${6 + depth * 14}px` } },
           twisty(isOpen),
           h("span", { class: "files-name" + (s ? ` status-text-${s} files-changed` : "") }, name),
-          this.noteBadge(full),
+          // An open folder shows its files with their counts: only a closed folder counts its notes.
+          isOpen ? "" : this.noteBadge(full),
         );
         row.addEventListener("mousedown", (e) => {
           if (e.button !== 0) return;

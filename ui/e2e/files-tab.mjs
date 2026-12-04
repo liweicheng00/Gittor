@@ -108,6 +108,18 @@ await within("Copy All copies the notes of the file", async () => (await page.ev
 // The tree of the Files tab shows the count of the open notes of the file.
 await within("the Files tab counts the notes of arith.rs", async () => ((await page.textContent(`${row("arith.rs")} .files-notes`).catch(() => "")) ?? "").trim() === "2");
 await shot("ft3-file-notes");
+// A note in a folder: an open folder does not repeat the count of its files; a closed folder shows it.
+await page.click(row("docs/guide/start.md"));
+await within("start.md opens", async () => (await paneTitle()).endsWith("start.md"));
+await page.fill(".file-host .review-file-note-input", "Explain the start");
+await page.press(".file-host .review-file-note-input", "Enter");
+await within("the open file counts its note", async () => ((await page.textContent(`${row("docs/guide/start.md")} .files-notes`).catch(() => "")) ?? "").trim() === "1");
+check("an open folder shows no count", (await page.$(".files-dir[data-dir='docs/'] .files-notes")) === null);
+await page.click(".files-dir[data-dir='docs/']");
+await within("a closed folder shows the count of its files", async () => ((await page.textContent(".files-dir[data-dir='docs/'] .files-notes").catch(() => "")) ?? "").trim() === "1");
+await page.click(".files-dir[data-dir='docs/']");
+await page.click(".center-tab:has-text('start.md') .center-tab-close");
+await page.click(".center-tab:has-text('arith.rs')");
 // The find button opens the find widget of the editor of the file.
 await page.click(".file-host .diff-find");
 await within("the find button opens the find widget", async () => await page.isVisible(".file-host .find-widget.visible"));
