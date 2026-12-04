@@ -796,6 +796,16 @@ textarea.dialog-input { font-family: var(--mono, ui-monospace, monospace); font-
 /* Favorite branches */
 .sidebar-search-row { display: flex; align-items: center; gap: 4px; }
 .sidebar-search-row .sidebar-search { flex: 1; min-width: 0; }
+/* A search field with a clear button (search-clear.ts). The box takes the margins of its field. */
+.search-box { position: relative; display: flex; align-items: center; flex: 1; min-width: 0; }
+.search-box > input { flex: 1; min-width: 0; margin: 0; padding-right: 22px; }
+.search-box > input::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
+.search-box:has(> .sidebar-search) { margin: 6px 8px; }
+.search-box:has(> .worktree-search) { margin: 6px 0 6px 8px; }
+.search-clear { position: absolute; right: 3px; display: flex; align-items: center; justify-content: center; width: 16px; height: 16px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--muted); cursor: pointer; }
+.search-clear:hover { background: var(--hover); color: var(--fg); }
+.search-clear[hidden] { display: none; }
+.search-clear .icon { width: 12px; height: 12px; }
 .fav-filter { margin-right: 8px; }
 .fav-filter.on { color: #d4a017; background: var(--select); }
 .fav-toggle { margin-left: auto; border: none; background: none; cursor: pointer; color: var(--muted); padding: 0 3px; visibility: hidden; font-size: 12px; }

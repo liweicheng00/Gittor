@@ -6,6 +6,7 @@ import { copySource, repoPath } from "./copy";
 import { h, icon, twisty } from "./dom";
 import { fileIcon } from "./file-icon";
 import { reconcile, type KeyedItem } from "./keyed";
+import { withClear } from "./search-clear";
 
 interface Dir {
   dirs: Map<string, Dir>;
@@ -41,7 +42,7 @@ export class FilesPanel {
     this.count = h("span", { class: "files-count muted-inline" });
     this.list = h("div", { class: "files-list", tabIndex: 0, role: "tree" });
     copySource(this.list, () => this.selected && repoPath(this.selected));
-    this.el = h("div", { class: "files-panel" }, h("div", { class: "files-head" }, this.search, this.count), this.list);
+    this.el = h("div", { class: "files-panel" }, h("div", { class: "files-head" }, withClear(this.search), this.count), this.list);
     this.search.addEventListener("input", () => this.render());
     this.list.addEventListener("keydown", (e) => this.onKey(e));
   }

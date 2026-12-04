@@ -6,6 +6,7 @@ import type { Worktree } from "./api";
 import { h, icon } from "./dom";
 import { type KeyedItem, reconcile } from "./keyed";
 import { pathLabels } from "./path-labels";
+import { withClear } from "./search-clear";
 import { worktreeMatches, worktreeOrder } from "./worktree-filter";
 
 export class WorktreePanel {
@@ -52,7 +53,7 @@ export class WorktreePanel {
       "div",
       { class: "worktree-panel" },
       h("div", { class: "pane-title" }, "Worktrees", this.count, h("span", { class: "spacer" }), add),
-      h("div", { class: "sidebar-search-row" }, this.search, this.favBtn),
+      h("div", { class: "sidebar-search-row" }, withClear(this.search), this.favBtn),
       this.list,
     );
   }

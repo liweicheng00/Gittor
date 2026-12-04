@@ -6,6 +6,7 @@ import { compareTags } from "./version-sort";
 import { isStale } from "./stale";
 import { h, icon, twisty } from "./dom";
 import { type KeyedItem, reconcile } from "./keyed";
+import { withClear } from "./search-clear";
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -65,7 +66,7 @@ export class Sidebar {
       this.favBtn.classList.toggle("on", this.onlyFavorites);
       this.render();
     });
-    this.el = h("aside", { class: "sidebar" }, h("div", { class: "pane-title" }, "Branches"), h("div", { class: "sidebar-search-row" }, this.search, this.favBtn), this.list);
+    this.el = h("aside", { class: "sidebar" }, h("div", { class: "pane-title" }, "Branches"), h("div", { class: "sidebar-search-row" }, withClear(this.search), this.favBtn), this.list);
   }
 
   setGroupByPrefix(on: boolean) {
