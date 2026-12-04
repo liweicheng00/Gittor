@@ -277,6 +277,7 @@ export type Op =
   | { op: "commit"; paths: string[]; unversioned: string[]; partial?: { path: string; content: string }[]; hunks?: { path: string; ids: string[] }[]; message: string; amend: boolean; signOff?: boolean }
   | { op: "rollback"; paths: string[] }
   | { op: "addFiles"; paths: string[] }
+  | { op: "untrackFiles"; paths: string[] }
   | { op: "deleteUnversioned"; paths: string[] }
   | { op: "push"; branch: string; remote: string; remoteBranch: string; force: boolean; setUpstream: boolean; tags: boolean; rev?: string }
   | { op: "update"; mode: "merge" | "rebase"; options?: { ffOnly: boolean; noFf: boolean } }

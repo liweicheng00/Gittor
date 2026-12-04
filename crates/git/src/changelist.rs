@@ -608,6 +608,22 @@ impl Repo {
         Ok(OpResult::ok_msg(format!("Added {} file{} to Git", paths.len(), if paths.len() == 1 { "" } else { "s" })))
     }
 
+    /// Removes files from the index and keeps them on disk (`git rm --cached`). A new file becomes an
+    /// unversioned file. A file of HEAD becomes a deletion of the index, and an unversioned file.
+    pub fn untrack_files(&self, paths: &[String]) -> Result<OpResult> {
+        if paths.is_empty() {
+            return Err(GitError("Select the files to remove from Git".into()));
+        }
+        for p in paths {
+            inside(&self.root, p)?;
+        }
+        let mut args = vec!["rm", "-r", "-q", "--cached", "--ignore-unmatch", "--"];
+        args.extend(paths.iter().map(String::as_str));
+        self.git_write(&args, &[]).map_err(|(_, e)| GitError(e))?;
+        let n = paths.len();
+        Ok(OpResult::ok_msg(format!("Removed {n} file{} from Git. The files stay on disk", if n == 1 { "" } else { "s" })))
+    }
+
     /// Makes working-tree files the same as at `rev`, for a compare with the working tree. A file that
     /// `rev` does not have is deleted; a new file of the index also leaves the index. The index keeps the
     /// other files, so the result shows as a local change against HEAD.

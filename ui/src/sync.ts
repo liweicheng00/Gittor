@@ -141,7 +141,17 @@ commitPanel.onListMenu = (l, e) =>
     { separator: true },
     { label: "Stash Changelist…", disabled: !l.changes.length, action: () => void stashChanges(l.changes.flatMap((c) => (c.old_path ? [c.path, c.old_path] : [c.path])), false, l.name) },
     { label: "Rollback…", disabled: !l.changes.length, action: () => void rollback(l.changes.map((c) => ({ key: `f:${c.path}`, change: c, list: l.id }))) },
+    ...(l.id === IGNORE_LIST ? [{ separator: true } as const, { label: "Remove from Git, Keep Files…", disabled: !tracked(l).length, action: () => void untrack(tracked(l)) }] : []),
   ]);
+/** The files of a changelist that the index has: all but unversioned files and deletions of the index. */
+const tracked = (l: { changes: { status: string; path: string }[] }) => [...new Set(l.changes.filter((c) => c.status !== "?" && c.status !== "D").map((c) => c.path))];
+/** `git rm --cached`: the files leave the index and stay on disk. */
+async function untrack(paths: string[]) {
+  const what = paths.length === 1 ? paths[0] : `${paths.length} files`;
+  const text = `Remove ${what} from Git? The files stay on disk as unversioned files. A file that the last commit has shows as a deletion, which a commit of it removes from the repository.`;
+  if (!(await confirmDialog("Remove from Git", text, "Remove from Git"))) return;
+  await runOp({ op: "untrackFiles", paths }, "Removing files from Git");
+}
 commitPanel.onUnversionedMenu = (e) => {
   showMenu(e.clientX, e.clientY, [
     { label: "Add All to Git", action: () => void api.localChanges().then((lc) => runOp({ op: "addFiles", paths: lc.unversioned }, "Adding files")) },

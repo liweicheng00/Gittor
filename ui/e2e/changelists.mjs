@@ -6,7 +6,7 @@
 // Set CHROMIUM to a Chromium binary when Playwright has no downloaded browser.
 import { chromium } from "playwright";
 import { execFileSync } from "node:child_process";
-import { appendFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, writeFileSync } from "node:fs";
 const [,, repo, outDir] = process.argv;
 const git = (...args) => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8" }).replace(/\s+$/, "");
 const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
@@ -216,6 +216,19 @@ await page.dragAndDrop(".cl-header[data-list]:has(.cl-name:text-is('Changes'))",
 await within("the files of Changes are in .ignore now", async () => (await countOf("Changes")) === 0 && (await countOf(".ignore")) === ignoredBefore + 1 && (await filesOf(".ignore")).includes("arith.rs"));
 check("git did not change the files", git("status", "--porcelain").includes(" M arith.rs"));
 await shot("cl10-drag-changelist");
+
+// Remove from Git, Keep Files in the menu of .ignore: `git rm --cached` of its tracked files.
+await page.click(".cl-header:has-text('.ignore')", { button: "right" });
+await page.waitForTimeout(400);
+await page.click(".menu-item:has-text('Remove from Git, Keep Files')");
+await page.click(".dialog-buttons button:has-text('Remove from Git')");
+await within("git removes the tracked files of .ignore from the index", async () => {
+  const st = git("status", "--porcelain").split("\n");
+  return st.includes("D  parser.rs") && st.includes("?? parser.rs") && st.includes("D  arith.rs") && st.includes("?? arith.rs");
+});
+check("the files stay on disk", existsSync(`${repo}/parser.rs`) && existsSync(`${repo}/arith.rs`));
+await within("the files stay in .ignore", async () => (await filesOf(".ignore")).includes("parser.rs") && (await countOf("Changes")) === 0);
+await shot("cl11-untrack");
 
 console.log("errors:", JSON.stringify(errors));
 await browser.close();

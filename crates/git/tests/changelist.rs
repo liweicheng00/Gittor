@@ -377,3 +377,25 @@ fn ignore_holds_unversioned_files_without_git_add() {
     std::fs::write(dir.join("notes.txt"), "back\n").unwrap();
     assert!(repo.local_changes().unwrap().unversioned.contains(&"notes.txt".to_string()), "a new file of the same name is unversioned again");
 }
+
+#[test]
+fn untrack_keeps_the_files() {
+    let dir = temp_repo("untrack");
+    let repo = Repo::open(&dir).unwrap();
+    // A new file of the index goes back to the unversioned files.
+    std::fs::write(dir.join("new.txt"), "new\n").unwrap();
+    git(&dir, &["add", "new.txt"]);
+    // A file of HEAD in .ignore: the index deletes it, and it stays on disk as an unversioned file.
+    std::fs::write(dir.join("a.txt"), "a2\n").unwrap();
+    repo.changelist_op(ChangeListOp::Move { paths: strings(&["a.txt", "new.txt"]), to: IGNORE_ID.into() }).unwrap();
+    let r = repo.untrack_files(&strings(&["a.txt", "new.txt"])).unwrap();
+    assert!(r.ok, "{}", r.message);
+    assert_eq!(std::fs::read_to_string(dir.join("new.txt")).unwrap(), "new\n");
+    assert_eq!(std::fs::read_to_string(dir.join("a.txt")).unwrap(), "a2\n");
+    // The files stay in .ignore: the deletion of a.txt, and both files as unversioned files.
+    let lc = repo.local_changes().unwrap();
+    let ignore: Vec<String> = lc.lists[0].changes.iter().map(|c| format!("{} {}", c.status, c.path)).collect();
+    assert_eq!(ignore, ["D a.txt", "? a.txt", "? new.txt"]);
+    assert!(lc.unversioned.is_empty());
+    assert!(repo.untrack_files(&[]).is_err());
+}

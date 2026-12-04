@@ -71,6 +71,8 @@ pub enum Op {
     },
     Rollback { paths: Vec<String> },
     AddFiles { paths: Vec<String> },
+    /// `git rm --cached`: the files leave the index and stay on disk.
+    UntrackFiles { paths: Vec<String> },
     DeleteUnversioned { paths: Vec<String> },
     /// `rev` pushes only up to that commit of the branch (Push All up to Here).
     Push { branch: String, remote: String, remote_branch: String, #[serde(default)] force: bool, #[serde(default)] set_upstream: bool, #[serde(default)] tags: bool, #[serde(default)] rev: Option<String> },
@@ -303,6 +305,7 @@ impl Service {
             }
             Op::Rollback { paths } => repo.rollback(&paths),
             Op::AddFiles { paths } => repo.add_files(&paths),
+            Op::UntrackFiles { paths } => repo.untrack_files(&paths),
             Op::DeleteUnversioned { paths } => repo.delete_unversioned(&paths),
             Op::Push { branch, remote, remote_branch, force, set_upstream, tags, rev } => {
                 repo.push_rev(&branch, rev.as_deref(), &remote, &remote_branch, force, set_upstream, tags)
