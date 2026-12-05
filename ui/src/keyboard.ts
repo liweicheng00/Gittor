@@ -8,7 +8,8 @@ import { openInTerminal } from "./terminal-flow";
 import { showLocalHistory } from "./history-flow";
 import { isMac, type KeyAction, Keymap } from "./keymap";
 import { newBranchHere, undoLast } from "./operations";
-import { askForRepo, closeActiveTab, fetchAll, refresh, switchTab } from "./repo";
+import { closeActiveTab, fetchAll, refresh, switchTab } from "./repo";
+import { showProjectPicker } from "./welcome";
 import { settings } from "./settings";
 import { openSettings } from "./settings-flow";
 import { centerHooks, changes, commitPanel, diff, fileHost, filesPanel, filterBar, log, worktreePanel, openBtn, showLeftTab, statusActivity, submodulePanel, toggleDiff, diffShown } from "./shell";
@@ -42,7 +43,7 @@ const projectKeys = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => ({
   run: () => goToProject(n),
 }));
 for (const a of [
-  { id: "open", label: "Open Repository", defaults: ["Mod+O"], run: () => void askForRepo() },
+  { id: "open", label: "Open Repository", defaults: ["Mod+O"], run: () => showProjectPicker() },
   { id: "refresh", label: "Refresh", defaults: ["Mod+R", "F5"], run: () => void refresh() },
   { id: "fetch", label: "Fetch", defaults: [], run: () => app.view && void fetchAll() },
   { id: "update", label: "Update the Current Branch", defaults: ["Mod+T"], run: () => app.view && void updateBranch() },

@@ -57,6 +57,7 @@ check("its empty part moves the window", l.drag);
 await shot("tb1-one-tab");
 
 await page.keyboard.press("Control+o");
+await page.click(".welcome-actions button:has-text('Open Repository')");
 await page.fill(".dialog-input", second);
 await page.keyboard.press("Enter");
 await within("a second project adds a tab in the title bar", async () => (await layout()).tabs === 2);

@@ -48,6 +48,7 @@ await page.keyboard.press("Enter");
 await within("the filter applies", async () => (await page.$$(".log-row")).length < 6);
 const filteredRows = (await page.$$(".log-row")).length;
 await page.keyboard.press("Control+o");
+await page.click(".welcome-actions button:has-text('Open Repository')");
 await page.fill(".dialog-input", second);
 await page.keyboard.press("Enter");
 await within("the second repository shows", async () => (await firstSubject()).includes("Second in second"));

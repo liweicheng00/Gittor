@@ -24,7 +24,7 @@ the shortcut next to the mouse; Settings › General › Shortcut hints turns th
 
 | Keys | Action |
 |---|---|
-| `Ctrl/Cmd+O` | Open a repository |
+| `Ctrl/Cmd+O` | The page of the recent projects (a second press opens the folder picker) |
 | ``Ctrl/Cmd+` ``, `Ctrl/Cmd+1` … `Ctrl/Cmd+5` | The left tabs in their order: Files, Branches, Changes, Worktrees, Stash and Reviews |
 | `Ctrl/Cmd+6` | The submodules in the Changes tab |
 | `Ctrl/Cmd+K`, `Ctrl/Cmd+Enter` | Commit (from the tab, from the message field) |
