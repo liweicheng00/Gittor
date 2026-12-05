@@ -1,6 +1,6 @@
 // UI scenario for tags: the Tags group sorts by version, marks the tags that the remote does not have (at
 // the open, in the background, and after a fetch), the log marks them too and its menu pushes one, the
-// commit details show the tag message, and Push All Tags sends the local tags.
+// commit details show the tag message, Push All Tags sends the local tags, and Refresh checks again.
 // Start the dev server first (see README). Build a fresh repository with make-demo-repo.sh, then:
 // node e2e/tags.mjs <repo> <screenshot-dir>.
 // Set CHROMIUM to a Chromium binary when Playwright has no downloaded browser.
@@ -68,6 +68,14 @@ await page.click(".menu-item:has-text('Push All Tags to origin')");
 await within("no tag is local after the push", async () => !(await tagRows()).some((t) => t.endsWith("local")) && (await logTag("v0.10.0")) === false);
 const remote = git("ls-remote", "--tags", "--refs", "origin");
 check("origin has the new tags", remote.includes("refs/tags/v0.10.0") && remote.includes("refs/tags/v0.9.0"));
+
+// A tag that goes to origin outside the app: Refresh checks the tags of origin again.
+git("tag", "v0.11.0");
+await page.keyboard.press("F5");
+await within("a new tag is local", async () => (await tagRows())[0] === "v0.11.0 local", 10000);
+git("push", "-q", "origin", "v0.11.0");
+await page.keyboard.press("F5");
+await within("Refresh takes the mark off a tag that a terminal pushed", async () => (await tagRows())[0] === "v0.11.0", 10000);
 console.log("errors:", JSON.stringify(errors));
 await browser.close();
 if (errors.length) process.exit(1);

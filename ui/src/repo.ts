@@ -420,6 +420,8 @@ export async function refresh() {
   if (r) {
     await applyView(r, true);
     await loadRefs();
+    // A tag can go to the remote outside the app (git push in a terminal): no local ref shows it.
+    void loadRemoteTags(app.remoteTags?.remote, true);
   }
 }
 
@@ -446,15 +448,27 @@ export async function loadRemoteTags(remote?: string, quiet = false) {
     name = remotes.includes("origin") ? "origin" : remotes[0];
   }
   if (!name) return showRemoteTags(null, null);
+  if (root) lastTagCheck.set(root, Date.now());
   try {
     const tags = await api.remoteTags(name, quiet);
     if (root) remoteTagsByRoot.set(root, { remote: name, names: tags });
     if (app.view?.root === root) showRemoteTags(name, tags);
   } catch {
-    // No network, or the remote refuses: no marks, and no message.
-    if (app.view?.root === root) showRemoteTags(null, null);
+    // No network, or the remote refuses: no message. A quiet check keeps the marks of the last answer.
+    if (app.view?.root === root && !quiet) showRemoteTags(null, null);
   }
 }
+
+/** The time of the last check of the remote tags of each repository. */
+const lastTagCheck = new Map<string, number>();
+
+// When the window gets the focus again, check the remote tags again, at most once a minute: a push of
+// a tag in a terminal changes no file that the watcher sees.
+window.addEventListener("focus", () => {
+  const root = app.view?.root;
+  if (!root || Date.now() - (lastTagCheck.get(root) ?? 0) < 60_000) return;
+  void loadRemoteTags(app.remoteTags?.remote, true);
+});
 
 /** The answer of the last check of the remote tags of each repository, so a switch of tabs asks no remote. */
 const remoteTagsByRoot = new Map<string, { remote: string; names: string[] }>();

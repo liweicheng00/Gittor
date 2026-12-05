@@ -15,6 +15,7 @@ import { currentBranch, runOp } from "./operations";
 import { save, settings } from "./settings";
 import { globalPatterns } from "./ignore-patterns";
 import { isProtected } from "./protected";
+import { loadRemoteTags } from "./repo";
 import { openSettings } from "./settings-flow";
 import { commitPanel, diff, mod, pushBtn, updateBtn } from "./shell";
 import { stashChanges } from "./stash-flow";
@@ -45,7 +46,8 @@ export async function pushBranch(branch?: string, upTo?: string) {
   const branchName = info.branch;
   const retry =
     branchName === currentBranch() ? { label: "Update", run: () => void updateBranch().then((ok) => ok && void pushBranch(branchName)) } : undefined;
-  await runOp({ op: "push", branch: branchName, ...choice, ...(upTo ? { rev: upTo } : {}) }, `Pushing ${branchName}`, retry);
+  const out = await runOp({ op: "push", branch: branchName, ...choice, ...(upTo ? { rev: upTo } : {}) }, `Pushing ${branchName}`, retry);
+  if (out?.result.ok) void loadRemoteTags(choice.remote, true);
 }
 
 /**
@@ -66,12 +68,14 @@ export async function updateBranch(): Promise<boolean> {
   }
   const ff = await runOp({ op: "update", mode: "merge", options: { ffOnly: true, noFf: false } }, `Updating ${branch}`, undefined, "notFastForward");
   if (!ff) return false;
+  if (ff.result.ok) void loadRemoteTags(app.remoteTags?.remote, true);
   if (ff.result.ok || ff.errorKind !== "notFastForward") return ff.result.ok;
   const mode = await updateDialog(branch, upstream, settings.updateMode);
   if (!mode) return false;
   settings.updateMode = mode;
   save();
   const out = await runOp({ op: "update", mode }, `Updating ${branch}`);
+  if (out?.result.ok) void loadRemoteTags(app.remoteTags?.remote, true);
   return !!out?.result.ok;
 }
 
