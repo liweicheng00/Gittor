@@ -74,6 +74,8 @@ export interface Settings {
   autoCheckUpdates: boolean;
   /** After a click on a button that has a shortcut, show the shortcut next to the mouse. */
   keyHints: boolean;
+  /** Each project opens in its own window: the worktrees of a project share its window. */
+  windowPerProject: boolean;
   diffFontSize: number;
   /** Empty means the default monospace font. */
   diffFontFamily: string;
@@ -151,6 +153,7 @@ const DEFAULTS: Settings = {
   autoFetchMinutes: 0,
   autoCheckUpdates: true,
   keyHints: true,
+  windowPerProject: false,
   diffFontSize: 12,
   diffFontFamily: "",
   historyDays: 5,

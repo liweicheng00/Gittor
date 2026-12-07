@@ -160,6 +160,7 @@ export function openSettingsDialog(ctx: SettingsContext): Promise<Settings | nul
       row("Refresh", check("Refresh when files or refs change outside the app", () => draft.autoRefresh, (v) => (draft.autoRefresh = v))),
       row("Auto fetch", h("span", { class: "settings-inline" }, "Every ", number(() => draft.autoFetchMinutes, (v) => (draft.autoFetchMinutes = v), 0, 1440), " minutes"), "0 turns it off. Fetch asks for a password when a remote needs one."),
       row("Stale branches", h("span", { class: "settings-inline" }, "After ", number(() => draft.staleDays, (v) => (draft.staleDays = v), 0, 3650), " days without a commit"), "A local branch then shows in the Stale group of the Branches tab. The days count back from the newest commit of the repository. 0 turns it off."),
+      row("Windows", check("Open each project in its own window", () => draft.windowPerProject, (v) => (draft.windowPerProject = v)), "The worktrees of a project open as tabs in the window of the project. Another project opens in its own window."),
       row("Shortcut hints", check("After a click on a button that has a shortcut, show the shortcut next to the mouse", () => draft.keyHints, (v) => (draft.keyHints = v))),
       row("Updates", updatesControl()),
     ];

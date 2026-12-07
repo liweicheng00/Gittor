@@ -11,8 +11,11 @@ const baseName = (p: string) => p.split(/[\\/]/).pop() ?? p;
 const WINDOWS_KEY = "gittor.windows";
 const windowId = windowLabel() ?? Math.random().toString(36).slice(2);
 
-/** The repositories of each window, and when the window wrote them last. */
-type WindowRoots = Record<string, { roots: string[]; at: number }>;
+/** The repositories of each window, their projects, and when the window wrote them last. */
+type WindowRoots = Record<string, { roots: string[]; projects?: string[]; at: number }>;
+
+/** The project of each repository: the folder of its main repository. repo.ts fills it. */
+export const projectOf = new Map<string, string>();
 
 /** A window writes its entry every few seconds. An older entry belongs to a window that closed without
  * `beforeunload`. */
@@ -28,7 +31,7 @@ function windowRoots(): WindowRoots {
 
 export function publishRoots(roots: string[] | null) {
   const all = windowRoots();
-  if (roots) all[windowId] = { roots, at: Date.now() };
+  if (roots) all[windowId] = { roots, projects: roots.map((r) => projectOf.get(r) ?? r), at: Date.now() };
   else delete all[windowId];
   try {
     localStorage.setItem(WINDOWS_KEY, JSON.stringify(all));
@@ -40,6 +43,21 @@ setInterval(() => publishRoots(settings.tabs), 3000);
 const ownerElsewhere = (root: string) =>
   Object.entries(windowRoots()).find(([id, w]) => id !== windowId && Date.now() - (w.at ?? 0) < ALIVE_MS && w.roots?.includes(root))?.[0];
 export const shownElsewhere = (root: string) => ownerElsewhere(root) !== undefined;
+
+/** The other window that shows a repository of a project, or undefined. */
+export const windowOfProject = (project: string) =>
+  Object.entries(windowRoots()).find(([id, w]) => id !== windowId && Date.now() - (w.at ?? 0) < ALIVE_MS && (w.projects ?? w.roots ?? []).includes(project))?.[0];
+
+// Window per project: a window asks the window of a project to open a repository of that project.
+const channel = typeof BroadcastChannel === "function" ? new BroadcastChannel("gittor.windows") : null;
+let onOpenRequest: (path: string) => void = () => {};
+channel?.addEventListener("message", (e: MessageEvent<{ to: string; open: string }>) => {
+  if (e.data?.to === windowId && typeof e.data.open === "string") onOpenRequest(e.data.open);
+});
+/** Asks another window to open a repository in a tab. */
+export const askToOpen = (window: string, path: string) => channel?.postMessage({ to: window, open: path });
+/** Sets what this window does when another window asks it to open a repository. */
+export const handleOpenRequests = (fn: (path: string) => void) => (onOpenRequest = fn);
 
 /** A repository shows in one window only. When another window shows it, that window comes to the front
  * and this function returns true. */

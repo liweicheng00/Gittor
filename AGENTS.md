@@ -91,6 +91,11 @@ Monaco. These notes hold what earlier sessions learned. Read them before you cha
   window writes its tabs to `gittor.windows` every 3 s, and `openRepo` brings the other window to the
   front (`inOtherWindow`, the Tauri command `focus_window`) instead. An entry older than 10 s belongs
   to a closed window.
+  With the setting `windowPerProject` (Settings › General › Windows), `openRepo` sends a repository of
+  another project to the window of that project (`windowOfProject`; `askToOpen` sends a message on the
+  `BroadcastChannel` "gittor.windows"), or to a new window. A project is the main repository of a
+  worktree (`projectOf`). The windows of other projects are solo windows: they do not come back after a
+  restart. The scenario is `project-windows.mjs`.
 - Review notes in a diff: `note-layer.ts` (cards at the right of their lines in an overlay widget, the
   note icon in the gutter, a double click adds a note). `DiffView.setNotes(notes, handlers)` turns it
   on; without handlers it is off, so the History window does not get it. Line 0 is a note on the whole

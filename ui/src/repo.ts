@@ -1,7 +1,7 @@
 // Opening repositories in tabs, loading the log and the refs, and moving in the log.
 
 import { pathLabels } from "./path-labels";
-import { api, type BranchInfo, inTauri, type LogFilter, openWindow, pickFolder, type WindowPlace, type RecentBranch, type RepoInfo, setRepoRoot, type Submodule, type ViewResult, type Worktree } from "./api";
+import { api, type BranchInfo, focusWindow, inTauri, type LogFilter, openWindow, pickFolder, type WindowPlace, type RecentBranch, type RepoInfo, setRepoRoot, type Submodule, type ViewResult, type Worktree } from "./api";
 import { showMenu } from "./context-menu";
 import { h, icon } from "./dom";
 import { emptyFilter } from "./filter-bar";
@@ -13,7 +13,7 @@ import { app } from "./state";
 import { showWorkspace } from "./welcome";
 import { formDialog } from "./dialogs";
 import { dragTab } from "./tab-drag";
-import { inOtherWindow, publishRoots, shownElsewhere } from "./window-roots";
+import { askToOpen, handleOpenRequests, inOtherWindow, projectOf, publishRoots, shownElsewhere, windowOfProject } from "./window-roots";
 import { toast } from "./notify";
 
 function viewSettings() {
@@ -37,6 +37,7 @@ export async function refreshTabInfo(root: string) {
   if (!info || !settings.tabs.includes(root)) return;
   const old = tabInfo.get(root);
   tabInfo.set(root, info);
+  projectOf.set(root, info.mainRoot ?? root);
   setRecentProject(root, info.mainRoot);
   // The tab bar draws again only when the tab changes: a new tab bar under the mouse loses a click.
   if (old?.mainRoot !== info.mainRoot || old?.branch !== info.branch) renderTabs();
@@ -128,6 +129,7 @@ export async function openRepo(path: string) {
   const known = settings.tabs.find((t) => t === path);
   if (known && known === settings.activeTab && app.view) return;
   if (!known && (await inOtherWindow(path))) return;
+  if (!known && settings.windowPerProject && (await toProjectWindow(path))) return;
   saveTabState();
   const r = await task("Opening repository", () => api.open(path, { ...viewSettings(), filter: emptyFilter() }));
   if (!r) return;
@@ -135,6 +137,31 @@ export async function openRepo(path: string) {
   tabStates.delete(r.root);
   await showRepo(r, null);
 }
+
+/** Window per project: a repository of another project goes to the window of that project, or to a new
+ * window. It returns false when the repository belongs in this window. */
+async function toProjectWindow(path: string): Promise<boolean> {
+  if (!settings.tabs.length) return false;
+  const info = await api.repoInfo(path).catch(() => null);
+  if (!info) return false;
+  const project = info.mainRoot ?? info.root;
+  const first = settings.tabs[0];
+  if (!projectOf.has(first)) {
+    const own = await api.repoInfo(first).catch(() => null);
+    if (own) projectOf.set(first, own.mainRoot ?? own.root);
+  }
+  if ((projectOf.get(first) ?? first) === project) return false;
+  const owner = windowOfProject(project);
+  if (owner !== undefined) {
+    askToOpen(owner, info.root);
+    await focusWindow(owner).catch(() => {});
+    return true;
+  }
+  const at = { x: window.screenX + 40, y: window.screenY + 40, width: window.outerWidth, height: window.outerHeight };
+  await openWindow(info.root, at).catch((e) => toast(`The window did not open: ${String(e).replace(/^Error: /, "")}`, "error"));
+  return true;
+}
+handleOpenRequests((path) => void openRepo(path));
 
 /** Clone Repository: asks for the URL and the folder, clones, and opens the clone in a new tab. */
 export async function cloneRepo() {
