@@ -228,6 +228,11 @@ impl Service {
         self.with_repo(|r| r.compare_refs(&args.left, &args.right).map_err(err))
     }
 
+    /// The files that conflict when `right` merges into `left`.
+    pub fn merge_conflicts(&self, args: CompareRefsArgs) -> Result<Vec<String>> {
+        self.with_repo(|r| Ok(r.merge_conflicts(&args.left, &args.right)))
+    }
+
     /// The reviews of the repository, for the Reviews tab.
     pub fn reviews(&self) -> Result<Vec<gittor_git::review::ReviewSummary>> {
         self.with_repo(|r| r.reviews().map_err(err))

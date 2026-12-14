@@ -294,7 +294,7 @@ impl Repo {
     }
 
     /// The files that conflict when `head` merges into `base`. Git 2.38 or later.
-    fn merge_conflicts(&self, base: &str, head: &str) -> Vec<String> {
+    pub fn merge_conflicts(&self, base: &str, head: &str) -> Vec<String> {
         match self.git_write(&["merge-tree", "--write-tree", "--name-only", "--no-messages", base, head], &[]) {
             Ok(_) => Vec::new(),
             Err((out, _)) => out.lines().skip(1).take_while(|l| !l.is_empty()).map(String::from).collect(),

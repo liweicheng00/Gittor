@@ -61,6 +61,28 @@ await page.selectOption(".compare-header select >> nth=2", "base");
 const baseFiles = git("diff", "--name-only", "main...feature/cli").split("\n").filter(Boolean);
 await within("the files since the common ancestor show", async () => (await fileNames()).length === baseFiles.length);
 
+// 3 columns: left, the common ancestor and right, in the look of the merge window.
+await page.selectOption(".compare-header select >> nth=2", "three");
+await within("the files between the tips show again", async () => (await fileNames()).length === tipFiles.length);
+const readme = (await fileNames()).findIndex((f) => f.includes("README.md"));
+if (readme >= 0) await page.click(`.compare-file >> nth=${readme}`);
+await within("three columns show the file", async () =>
+  (await page.$$(".three-way:not([hidden]) .tw-editor .view-lines")).length === 3 && (await page.isHidden(".history-body > .review-right > section.diff")));
+const titles = await page.$$eval(".tw-col-title", (e) => e.map((x) => x.textContent));
+check("the titles name the sides and the common ancestor", titles[0].startsWith("main") && /^Common ancestor [0-9a-f]{8}/.test(titles[1]) && titles[2] === "feature/cli");
+// Both sides change README.md: the change shows as a conflict in the three columns.
+await page.selectOption(".compare-header select >> nth=0", "topic/readme");
+await page.selectOption(".compare-header select >> nth=1", "origin/main");
+await within("README.md shows in three columns", async () => (await page.textContent(".tw-col-title >> nth=0")) === "topic/readme" && (await fileNames()).some((f) => f.includes("README.md")));
+await page.click(".compare-file:has-text('README.md')");
+await within("the status counts the conflict", async () => /1 conflict/.test(await page.textContent(".tw-status")));
+check("the file list marks the conflict with C", (await page.textContent(".compare-file:has-text('README.md') .status-end")) === "C");
+await shot("cmp1b-three-columns");
+await page.selectOption(".compare-header select >> nth=0", "main");
+await page.selectOption(".compare-header select >> nth=1", "feature/cli");
+await page.selectOption(".compare-header select >> nth=2", "base");
+await within("the diff shows again", async () => (await page.isVisible(".history-body > .review-right > section.diff")) && (await page.isHidden(".three-way")));
+
 // Swap.
 await page.click(".compare-header button[title='Swap Sides']");
 await within("swap exchanges the sides", async () => (await groups())[0]?.includes("In feature/cli, not in main"));

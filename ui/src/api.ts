@@ -395,6 +395,7 @@ export const api = {
   compareRefs: (left: string, right: string) =>
     call<{ left: string; right: string; base: string | null; onlyLeft: OutgoingCommit[]; onlyRight: OutgoingCommit[] }>("compare_refs", { left, right }),
   compare: (left: RevSpec, right: RevSpec) => call<{ changes: Change[] }>("compare", { left, right }),
+  mergeConflicts: (left: string, right: string) => call<string[]>("merge_conflicts", { left, right }),
   filePair: (left: RevSpec, right: RevSpec, path: string, oldPath: string | null) =>
     call<{ left: FileContent; right: FileContent }>("file_pair", { left, right, path, oldPath }),
   /** An image of the repository as a data: URL, for the Markdown preview; null when it is not there. */

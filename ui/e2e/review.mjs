@@ -327,6 +327,12 @@ await within("the remote base shows", async () => (await text(".review-window .m
 await within("Merge is off for a remote base", () => page.isDisabled(".review-window .review-merge"));
 await page.keyboard.press("Escape");
 await within("the panel lists the remote review", async () => (await text(".review-panel")).includes("origin/feature/cli"));
+// A file that conflicts with the base shows C in the list of files.
+await newReview("topic/readme", "origin/main");
+await within("the status names the conflict", async () => (await text(".review-status")).includes("conflict with origin/main"));
+await within("the conflicting file shows C", async () => (await text(".review-window .review-file:has-text('README.md') .status-end")) === "C");
+await shot("rv7-conflict-file");
+await page.keyboard.press("Escape");
 console.log("errors:", JSON.stringify(errors));
 await browser.close();
 if (errors.length) process.exit(1);

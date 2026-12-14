@@ -297,6 +297,8 @@ export async function openReview(branch: string, cb: ReviewCallbacks, path?: str
 
   const fileRow = (f: Row, i: number, depth: number, withDir: boolean) => {
     const slash = f.path.lastIndexOf("/");
+    // A file that conflicts when the branch merges into the base shows C.
+    const conflict = !!detail?.summary.conflicts.includes(f.path);
     const box = h("input", { type: "checkbox", class: "review-viewed", checked: !!f.viewed, title: "Viewed (Space)" });
     box.addEventListener("mousedown", (e) => e.stopPropagation());
     box.addEventListener("change", () => void setViewed(f, box.checked));
@@ -310,10 +312,12 @@ export async function openReview(branch: string, cb: ReviewCallbacks, path?: str
       },
       box,
       fileIcon(f.path),
-      h("span", { class: `rebase-subject status-text-${f.status}` }, f.path.slice(slash + 1)),
+      h("span", { class: `rebase-subject ${conflict ? "status-text-conflict" : `status-text-${f.status}`}` }, f.path.slice(slash + 1)),
       h("span", { class: "rebase-author" }, withDir && slash > 0 ? f.path.slice(0, slash) : ""),
       f.comments ? h("span", { class: "review-file-notes", title: `${f.comments} note(s)` }, icon("note"), ` ${f.comments}`) : h("span", {}),
-      h("span", { class: `status status-end status-${f.status}`, title: statusName(f.status) }, f.status),
+      conflict
+        ? h("span", { class: "status status-end status-conflict", title: `Conflicts with ${detail?.summary.base}` }, "C")
+        : h("span", { class: `status status-end status-${f.status}`, title: statusName(f.status) }, f.status),
     );
     row.addEventListener("mousedown", () => void select(i));
     return row;

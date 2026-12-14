@@ -92,6 +92,7 @@ export function compareBranches(leftRef: string, rightRef: string, path?: string
     refs: names,
     head,
     compareRefs: api.compareRefs,
+    conflicts: api.mergeConflicts,
     changes: async (l, r) => (await api.compare(l, r)).changes,
     pair: api.filePair,
     showInLog: (oid) => void jumpToOid(oid, true),
