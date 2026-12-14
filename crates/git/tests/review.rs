@@ -84,6 +84,17 @@ fn review_shows_the_changes_of_the_branch() {
     repo.delete_review_comment("feature", &a.id).unwrap();
     assert_eq!(repo.review("feature").unwrap().summary.comments, 1);
 
+    // Archive: the list keeps the review with its notes, but counts no files.
+    repo.archive_review("feature", true).unwrap();
+    let r = &repo.reviews().unwrap()[0];
+    assert!(r.archived && r.exists && !r.merged);
+    assert_eq!((r.files, r.comments), (0, 1));
+    assert_eq!(r.subject, "Change a once more");
+    assert_eq!(repo.review("feature").unwrap().summary.files, 2, "the review window still has the files");
+    repo.archive_review("feature", false).unwrap();
+    assert!(!repo.reviews().unwrap()[0].archived);
+    assert!(repo.archive_review("nothing", true).is_err());
+
     // The list, and a review of a branch that is gone.
     assert_eq!(repo.reviews().unwrap().len(), 1);
     repo.remove_review("feature").unwrap();

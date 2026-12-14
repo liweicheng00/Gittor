@@ -258,6 +258,17 @@ await within("the review shows as merged", async () => (await text(".review-row:
 check("the other local changes stay", git("status", "--porcelain").includes("main.rs"));
 await shot("rv4-merged");
 
+// A merged review has Archive in place of Merge. The review goes to the closed Archived group.
+const cliRow = ".review-row:has-text('feature/cli')";
+check("a merged review offers Archive", (await text(`${cliRow} .review-finish`)) === "Archive");
+await page.click(`${cliRow} .review-finish`);
+await within("the review moves to the Archived group", async () => (await text(".review-group")).includes("Archived (1)") && !(await page.$(cliRow)));
+await page.click(".review-group");
+await page.waitForSelector(`${cliRow}.archived`);
+await shot("rv4b-archived");
+await page.click(`${cliRow} .review-finish:has-text('Unarchive')`);
+await within("Unarchive puts the review back", async () => !(await page.$(".review-group")) && !!(await page.$(`${cliRow}:not(.archived)`)));
+
 // Undo puts back main and the branch.
 await page.click(".toast button:has-text('Undo')");
 await within("Undo puts back main", async () => git("rev-parse", "main") === main);

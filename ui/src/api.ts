@@ -579,6 +579,7 @@ export async function pickFolder(title = "Open Git Repository"): Promise<string 
 export type ReviewEdit =
   | { action: "start"; branch: string; base: string }
   | { action: "remove"; branch: string }
+  | { action: "archive"; branch: string; archived: boolean }
   | { action: "viewed"; branch: string; paths: string[]; viewed: boolean; commit?: string }
   | { action: "comment"; branch: string; path: string; line: number; endLine?: number; text: string; commit?: string }
   | { action: "deleteComment"; branch: string; id: string }

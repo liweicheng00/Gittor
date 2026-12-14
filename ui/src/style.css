@@ -854,6 +854,9 @@ textarea.dialog-input { font-family: var(--mono, ui-monospace, monospace); font-
 .review-badge.merged { color: var(--muted); font-style: italic; }
 .review-badge.gone { color: var(--deleted); font-style: italic; }
 .review-finish { font-size: 11px; padding: 1px 8px; }
+.review-row.archived { opacity: 0.75; }
+.review-group { display: flex; align-items: center; gap: 4px; padding: 5px 8px; cursor: pointer; user-select: none; color: var(--muted); font-size: 11px; border-bottom: 1px solid var(--border); }
+.review-group:hover { background: var(--hover); }
 .review-progress { height: 3px; background: var(--border); border-radius: 2px; overflow: hidden; margin-top: 2px; }
 .review-progress-bar { height: 100%; background: var(--added); }
 .review-window .merge-header .review-switcher { max-width: 360px; }

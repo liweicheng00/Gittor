@@ -63,6 +63,9 @@ struct Stored {
     /// Finish merged the branch. The branch can be gone then.
     #[serde(default)]
     finished: bool,
+    /// The user put the review away. The list shows it in the Archived group.
+    #[serde(default)]
+    archived: bool,
 }
 
 /// A review in the list.
@@ -93,6 +96,9 @@ pub struct ReviewSummary {
     /// The subject and the time of the last commit of the branch.
     pub subject: String,
     pub time: i64,
+    /// The user put the review away. The list does not count the files, the commits and the conflicts
+    /// of an archived review.
+    pub archived: bool,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -226,6 +232,43 @@ impl Repo {
         self.save_reviews(&all)
     }
 
+    /// Puts a review in the Archived group, or takes it out. The notes and the viewed files stay.
+    pub fn archive_review(&self, branch: &str, archived: bool) -> Result<()> {
+        self.edit_review(branch, |r| {
+            r.archived = archived;
+            Ok(())
+        })
+    }
+
+    /// The summary of an archived review, without the files, the commits and the conflicts.
+    fn archived_summary(&self, s: &Stored) -> ReviewSummary {
+        let head = self.review_oid(&s.branch);
+        let base = self.review_oid(&s.base);
+        let tip = head.as_ref().and_then(|h| self.git(&["show", "-s", "--format=%s%x00%ct", h]).map(text).ok()).unwrap_or_default();
+        let (subject, time) = tip.split_once('\0').unwrap_or((&tip, "0"));
+        let merged = match (&head, &base) {
+            (Some(h), Some(b)) => self.git(&["merge-base", "--is-ancestor", h, b]).is_ok(),
+            _ => s.finished,
+        };
+        ReviewSummary {
+            branch: s.branch.clone(),
+            base: s.base.clone(),
+            branch_is_remote: self.is_remote_branch(&s.branch),
+            base_is_remote: self.is_remote_branch(&s.base),
+            exists: head.is_some() && base.is_some(),
+            merged,
+            commits: 0,
+            behind: 0,
+            files: 0,
+            viewed: 0,
+            comments: s.comments.len(),
+            conflicts: Vec::new(),
+            subject: subject.to_string(),
+            time: time.parse().unwrap_or(0),
+            archived: true,
+        }
+    }
+
     /// Removes a review and its notes. The branch stays.
     pub fn remove_review(&self, branch: &str) -> Result<()> {
         let mut all = self.load_reviews();
@@ -281,6 +324,7 @@ impl Repo {
                 conflicts: Vec::new(),
                 subject: String::new(),
                 time: 0,
+                archived: s.archived,
             };
             return Ok(ReviewDetail {
                 summary,
@@ -330,6 +374,7 @@ impl Repo {
             conflicts: self.merge_conflicts(&base_oid, &head),
             subject: subject.to_string(),
             time: time.parse().unwrap_or(0),
+            archived: s.archived,
         };
         let commit_files = self.commit_files(&format!("{base_oid}..{head}"));
         let commit_progress = commit_list
@@ -369,7 +414,7 @@ impl Repo {
     pub fn reviews(&self) -> Result<Vec<ReviewSummary>> {
         let mut all = self.load_reviews();
         all.sort_by(|a, b| b.created.cmp(&a.created));
-        all.iter().map(|s| self.review_detail(s).map(|d| d.summary)).collect()
+        all.iter().map(|s| if s.archived { Ok(self.archived_summary(s)) } else { self.review_detail(s).map(|d| d.summary) }).collect()
     }
 
     pub fn review(&self, branch: &str) -> Result<ReviewDetail> {

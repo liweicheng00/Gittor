@@ -133,11 +133,18 @@ async function changeBase(r: ReviewSummary) {
 reviewPanel.onNew = () => void startReview();
 reviewPanel.onOpen = (r) => void openReviewWindow(r.branch);
 reviewPanel.onFinish = (r) => void finishReview(r.branch);
+reviewPanel.onArchive = (r, archived) => void archiveReview(r, archived);
+
+async function archiveReview(r: ReviewSummary, archived: boolean) {
+  await api.reviewEdit({ action: "archive", branch: r.branch, archived });
+  await loadReviews();
+}
 reviewPanel.onMenu = (r, e) =>
   showMenu(e.clientX, e.clientY, [
     { label: "Open Review", action: () => void openReviewWindow(r.branch) },
     { label: `Merge into ${r.base}…`, disabled: !r.exists || r.merged || r.baseIsRemote, action: () => void finishReview(r.branch) },
     { label: "Change the Target Branch…", action: () => void changeBase(r) },
+    { label: r.archived ? "Unarchive Review" : "Archive Review", action: () => void archiveReview(r, !r.archived) },
     { separator: true },
     {
       label: "Remove Review…",

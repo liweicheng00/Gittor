@@ -244,6 +244,7 @@ impl Service {
             match edit {
                 ReviewEdit::Start { branch, base } => r.start_review(&branch, &base),
                 ReviewEdit::Remove { branch } => r.remove_review(&branch),
+                ReviewEdit::Archive { branch, archived } => r.archive_review(&branch, archived),
                 ReviewEdit::Viewed { branch, paths, viewed, commit } => r.set_viewed(&branch, &paths, viewed, commit.as_deref()),
                 ReviewEdit::Comment { branch, path, line, end_line, text, commit } => r.add_review_comment(&branch, &path, line, end_line, &text, commit.as_deref()),
                 ReviewEdit::DeleteComment { branch, id } => r.delete_review_comment(&branch, &id),

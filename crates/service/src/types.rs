@@ -121,6 +121,8 @@ pub enum ReviewEdit {
     /// Starts a review, or changes its base.
     Start { branch: String, base: String },
     Remove { branch: String },
+    /// Puts a review in the Archived group, or takes it out.
+    Archive { branch: String, archived: bool },
     /// With a commit, the files in the review of that commit.
     Viewed { branch: String, paths: Vec<String>, viewed: bool, #[serde(default)] commit: Option<String> },
     /// A note on the lines `line` to `end_line`. Without `end_line`, a note on one line.

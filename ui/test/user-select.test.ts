@@ -16,6 +16,7 @@ const ALLOWED: Record<string, string> = {
   ".commit-tree": "The files of the Changes tab are draggable to a changelist. Mod+C copies their paths.",
   ".cl-header": "A header of a changelist: a click opens and closes it, files drop on it, and a drag moves all its files.",
   ".sm-head": "The header of the Submodules section: a click opens and closes it.",
+  ".review-group": "The header of the Archived reviews: a click opens and closes the group.",
   ".rebase-grip": "The handle of a row of the rebase editor: it starts the custom drag.",
 };
 
