@@ -100,7 +100,8 @@ const imageNote = (text: string, title: string) => h("span", { class: "md-image-
 /** Renders Markdown. The images and the colors of the code come a little later. */
 export function renderMarkdown(text: string, ctx: PreviewContext): HTMLElement {
   const root = h("div", { class: "md-body" });
-  root.append(DOMPurify.sanitize(md.render(text), PURIFY));
+  const clean = DOMPurify.sanitize(md.render(text), PURIFY);
+  if (clean) root.append(clean);
   // A fenced code block has its lines on <code>; the marks of a diff go on <pre>.
   for (const code of root.querySelectorAll<HTMLElement>("pre > code[data-src]")) {
     code.parentElement!.setAttribute("data-src", code.getAttribute("data-src")!);
