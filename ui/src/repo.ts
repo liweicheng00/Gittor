@@ -324,6 +324,17 @@ export async function applyView(r: ViewResult, keepSelection: boolean, backgroun
   } else clearCompare();
 }
 
+/** Loads the state of the repository and the local changes, after an operation that changed only files.
+ * The log and the branches stay as they are. */
+export async function loadFileState() {
+  const root = app.view?.root;
+  app.repoState = await api.repoState().catch(() => app.repoState);
+  if (app.view?.root !== root) return;
+  banner.update(app.repoState);
+  updateStatus();
+  await loadLocalChanges();
+}
+
 /** Loads the branches, the worktrees and the local changes. `background`: after a change outside the app. */
 export async function loadRefs(background = false) {
   const [r, rec, wt, st] = await Promise.all([

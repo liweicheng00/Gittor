@@ -70,8 +70,14 @@ fn commands_name_their_repository() {
     // The active tab stays B, and a command without a root uses it.
     let view: serde_json::Value = serde_json::from_str(&s.dispatch("refresh", "").unwrap()).unwrap();
     assert_eq!(view["totalCommits"], 4);
-    // An operation on A reloads A and leaves B active.
+    // An operation on files of A gives no view: the commits did not change.
     let op = serde_json::json!({ "root": a.to_string_lossy(), "op": "rollback", "paths": ["f.txt"] }).to_string();
+    let out: serde_json::Value = serde_json::from_str(&s.dispatch("run_op", &op).unwrap()).unwrap();
+    assert_eq!(out["result"]["ok"], true, "{out}");
+    assert!(out.get("view").is_none(), "{out}");
+    assert!(out["head"].is_string(), "{out}");
+    // An operation on the refs of A reloads A and leaves B active.
+    let op = serde_json::json!({ "root": a.to_string_lossy(), "op": "createBranch", "name": "x", "at": "HEAD", "checkout": false }).to_string();
     let out: serde_json::Value = serde_json::from_str(&s.dispatch("run_op", &op).unwrap()).unwrap();
     assert_eq!(out["result"]["ok"], true, "{out}");
     assert_eq!(out["view"]["totalCommits"], 1);

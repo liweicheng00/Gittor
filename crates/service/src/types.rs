@@ -355,7 +355,10 @@ pub struct PushInfoArgs {
 #[ts(export)]
 pub struct OpOutcome {
     pub result: OpResult,
-    pub view: ViewResult,
+    /// The new view of the log. It is absent after an operation that changes only files.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub view: Option<ViewResult>,
     pub head: Option<String>,
     /// Submodules whose checked-out commit is not the recorded commit after an operation that moved HEAD.
     #[serde(rename = "staleSubmodules")]

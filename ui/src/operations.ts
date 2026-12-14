@@ -9,7 +9,7 @@ import { showMenu } from "./context-menu";
 import { confirmDialog, deleteMergedDialog, formDialog, messageDialog, removeWorktreeDialog, resetDialog } from "./dialogs";
 import { copyText } from "./dom";
 import { toast } from "./notify";
-import { applyView, jumpToOid, loadRefs, openRepo } from "./repo";
+import { applyView, jumpToOid, loadFileState, loadRefs, openRepo } from "./repo";
 import { short } from "./selection";
 import { banner, branchBtn, sidebar, statusActivity, task, worktreePanel } from "./shell";
 import { openRebaseEditor } from "./rebase-flow";
@@ -23,8 +23,10 @@ export async function runOp(op: Op, label: string, errorAction?: { label: string
   // The watcher reports the changes of this operation; the view reloads below anyway.
   app.watchQuietUntil = Date.now() + 1500;
   if (!outcome) return undefined;
-  await applyView(outcome.view, true);
-  await loadRefs();
+  if (outcome.view) {
+    await applyView(outcome.view, true);
+    await loadRefs();
+  } else await loadFileState();
   const r = outcome.result;
   if (r.ok) {
     app.lastUndo = r.undo.length ? { actions: r.undo, message: r.message } : null;

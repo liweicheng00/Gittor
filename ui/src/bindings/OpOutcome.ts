@@ -3,7 +3,11 @@ import type { ErrorKind } from "./ErrorKind";
 import type { OpResult } from "./OpResult";
 import type { ViewResult } from "./ViewResult";
 
-export type OpOutcome = { result: OpResult, view: ViewResult, head: string | null, 
+export type OpOutcome = { result: OpResult, 
+/**
+ * The new view of the log. It is absent after an operation that changes only files.
+ */
+view?: ViewResult, head: string | null, 
 /**
  * Submodules whose checked-out commit is not the recorded commit after an operation that moved HEAD.
  */
