@@ -308,7 +308,9 @@ export async function openReview(branch: string, cb: ReviewCallbacks, path?: str
         class: "history-row review-file" + (i === selected ? " selected" : "") + (f.viewed ? " viewed" : ""),
         "data-index": i,
         title: f.oldPath ? `${f.oldPath} → ${f.path}` : f.path,
-        style: { paddingLeft: `${8 + depth * 14}px` },
+        // In the tree, the box of a file is under the boxes of the folders at its level: 18 px is the arrow
+        // of a folder (12 px) and the gap after it (6 px).
+        style: { paddingLeft: `${withDir ? 8 : 8 + depth * 20 + 18}px` },
       },
       box,
       fileIcon(f.path),
@@ -342,7 +344,7 @@ export async function openReview(branch: string, cb: ReviewCallbacks, path?: str
         box.addEventListener("change", () => void setViewedMany(files.map((i) => rows[i]), box.checked));
         const row = h(
           "div",
-          { class: "history-row review-dir" + (count && viewed === count ? " viewed" : ""), style: { paddingLeft: `${8 + depth * 14}px` }, title: full },
+          { class: "history-row review-dir" + (count && viewed === count ? " viewed" : ""), style: { paddingLeft: `${8 + depth * 20}px` }, title: full },
           twisty(open),
           box,
           h("span", { class: "dir-name" }, label),
