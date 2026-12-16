@@ -81,7 +81,7 @@ const local = await open(null);
 await local.click("button[title^='Settings']");
 await local.waitForSelector(".settings-update");
 await within(local, "Check Now is off in a build without updates", async () => await local.isDisabled(".settings-update-check"));
-check("Settings says why", ((await local.textContent(".settings-update")) ?? "").includes("only a release build"));
+check("Settings says why", ((await local.textContent(".settings-update")) ?? "").includes("Disabled") && ((await local.getAttribute(".settings-update .info-tip", "title")) ?? "").includes("only a release build"));
 await local.keyboard.press("Escape");
 // The first check of a build with updates comes after 1 s: wait longer than that.
 await local.waitForTimeout(2500);
