@@ -3,7 +3,7 @@
 // ignore file is not a setting: OK saves it when it has changes.
 
 import type { CommandPreview, GlobalIgnore, IgnoreMatch } from "./api";
-import { h, icon } from "./dom";
+import { h, icon, infoTip } from "./dom";
 import { addIgnoreLine, COMMON_IGNORES } from "./ignore-patterns";
 import { eventKey, formatKey, type Keymap } from "./keymap";
 import { settings, type Settings, type Theme } from "./settings";
@@ -127,8 +127,9 @@ export function openSettingsDialog(ctx: SettingsContext): Promise<Settings | nul
     ];
     let page: Page = ctx.page ?? "general";
 
+    // The hint of a row is an explanation: it shows as an info icon next to the label.
     const row = (label: string, control: Node, hint = "") =>
-      h("label", { class: "settings-row" }, h("span", { class: "settings-label" }, label), h("div", { class: "settings-control" }, control, hint ? h("div", { class: "settings-hint" }, hint) : ""));
+      h("label", { class: "settings-row" }, h("span", { class: "settings-label" }, label, hint ? infoTip(hint) : ""), h("div", { class: "settings-control" }, control));
     const check = (label: string, get: () => boolean, set: (v: boolean) => void) => {
       const box = h("input", { type: "checkbox", checked: get() });
       box.addEventListener("change", () => set(box.checked));

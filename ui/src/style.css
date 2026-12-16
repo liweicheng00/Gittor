@@ -350,6 +350,9 @@ html.titlebar-tabs .tab { border-top: 2px solid transparent; }
 .overlay { position: fixed; inset: 0; z-index: 97; background: rgba(0, 0, 0, 0.3); display: flex; align-items: flex-start; justify-content: center; padding-top: 18vh; }
 .dialog { width: min(520px, calc(100vw - 32px)); background: var(--bg); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow); padding: 16px; display: flex; flex-direction: column; gap: 12px; }
 .dialog-title { font-weight: 600; font-size: 14px; }
+.info-tip { display: inline-flex; align-items: center; margin-left: 4px; color: var(--muted); cursor: help; vertical-align: middle; font-weight: normal; }
+.info-tip:hover, .info-tip:focus-visible { color: var(--accent); }
+.info-tip .icon { width: 13px; height: 13px; }
 .dialog-input { padding: 6px 8px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg); color: var(--fg); }
 .dialog-buttons { display: flex; justify-content: flex-end; gap: 8px; }
 .dialog-buttons button, .primary { padding: 4px 14px; border: 1px solid var(--border); border-radius: 5px; background: var(--bg); cursor: pointer; }

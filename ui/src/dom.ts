@@ -47,6 +47,12 @@ function showCopied(text: string) {
 }
 
 export { icon, twisty } from "./icons";
+import { icon as iconOf } from "./icons";
+
+/** An info icon. Its tooltip holds the explanation that does not show on the screen. */
+export function infoTip(text: string): HTMLElement {
+  return h("span", { class: "info-tip", tabIndex: 0, title: text, "aria-label": text, role: "note" }, iconOf("info"));
+}
 
 export async function copyText(text: string): Promise<void> {
   try {

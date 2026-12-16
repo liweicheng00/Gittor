@@ -2,7 +2,7 @@
 
 import { branchButton, type PickerSection } from "./branch-picker";
 import type { FinishMode, MergedBranches, PushInfo, ReviewDetail, WorktreeBlockers } from "./api";
-import { formatDate, h, icon } from "./dom";
+import { formatDate, h, icon, infoTip } from "./dom";
 
 interface DialogButton {
   label: string;
@@ -11,8 +11,9 @@ interface DialogButton {
   value: string;
 }
 
-/** Shows a modal and resolves with the value of the clicked button, or null on Escape or Cancel. */
-function modal(title: string, body: Node[], buttons: DialogButton[], wide = false): Promise<string | null> {
+/** Shows a modal and resolves with the value of the clicked button, or null on Escape or Cancel. `info`
+ * shows as an info icon next to the title. */
+function modal(title: string, body: Node[], buttons: DialogButton[], wide = false, info?: string): Promise<string | null> {
   return new Promise((resolve) => {
     const prevFocus = document.activeElement as HTMLElement | null;
     const close = (v: string | null) => {
@@ -44,7 +45,7 @@ function modal(title: string, body: Node[], buttons: DialogButton[], wide = fals
     const dialog = h(
       "div",
       { class: "dialog" + (wide ? " wide" : ""), role: "dialog", "aria-modal": "true", "aria-label": title },
-      h("div", { class: "dialog-title" }, title),
+      h("div", { class: "dialog-title" }, title, info ? infoTip(info) : ""),
       ...body,
       h("div", { class: "dialog-buttons" }, cancel, ...btns),
     );
@@ -58,10 +59,11 @@ function modal(title: string, body: Node[], buttons: DialogButton[], wide = fals
   });
 }
 
-/** A question with one button. `list` shows below the message, one item on each line. */
-export async function confirmDialog(title: string, message: string, okLabel: string, danger = false, list: string[] = []): Promise<boolean> {
+/** A question with one button. `list` shows below the message, one item on each line. `info` is an
+ * explanation in the tooltip of an info icon. A dangerous action keeps its consequences in `message`. */
+export async function confirmDialog(title: string, message: string, okLabel: string, danger = false, list: string[] = [], info?: string): Promise<boolean> {
   const body = [h("p", { class: "dialog-text" }, message), ...(list.length ? [h("pre", { class: "dialog-files" }, list.join("\n"))] : [])];
-  const r = await modal(title, body, [{ label: okLabel, value: "ok", primary: !danger, danger }]);
+  const r = await modal(title, body, [{ label: okLabel, value: "ok", primary: !danger, danger }], false, info);
   return r === "ok";
 }
 
@@ -121,9 +123,8 @@ export async function formDialog(title: string, fields: Field[], okLabel: string
     }
     return h("label", { class: "dialog-field" }, h("span", {}, f.label), h("div", { class: "dialog-field-row" }, input, browse));
   });
-  const body: Node[] = [...rows];
-  if (note) body.push(h("p", { class: "dialog-note" }, note));
-  const r = await modal(title, body, [{ label: okLabel, value: "ok", primary: true }]);
+  // The note is an explanation: it shows as an info icon next to the title.
+  const r = await modal(title, rows, [{ label: okLabel, value: "ok", primary: true }], false, note);
   if (r !== "ok") return null;
   const out: Record<string, string | boolean> = {};
   for (const f of fields) {
