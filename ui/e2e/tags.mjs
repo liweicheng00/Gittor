@@ -50,7 +50,7 @@ await within("the local tags are marked after a fetch", async () => (await tagRo
 // The menu of the commit pushes its tag.
 await page.click(".log-row:has(.ref-tag[data-ref='v0.9.0'])", { button: "right" });
 await page.waitForTimeout(400);
-await page.click(".menu-item:has-text('Push Tag v0.9.0 to origin')");
+await page.click(".menu-item:has-text('Push v0.9.0 → origin')");
 await within("the pushed tag has no mark", async () => (await logTag("v0.9.0")) === false && (await logTag("v0.10.0")) === true);
 check("origin has v0.9.0", git("ls-remote", "--tags", "--refs", "origin").includes("refs/tags/v0.9.0"));
 
@@ -64,7 +64,7 @@ await within("a lightweight tag says so", async () => ((await page.textContent("
 
 // Push All Tags from the menu of the Tags group.
 await page.click(".group-header:has-text('Tags')", { button: "right" });
-await page.click(".menu-item:has-text('Push All Tags to origin')");
+await page.click(".menu-item:has-text('Push Tags: origin')");
 await within("no tag is local after the push", async () => !(await tagRows()).some((t) => t.endsWith("local")) && (await logTag("v0.10.0")) === false);
 const remote = git("ls-remote", "--tags", "--refs", "origin");
 check("origin has the new tags", remote.includes("refs/tags/v0.10.0") && remote.includes("refs/tags/v0.9.0"));

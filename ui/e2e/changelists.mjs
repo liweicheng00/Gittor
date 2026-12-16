@@ -87,7 +87,7 @@ await page.keyboard.press("Escape");
 // Commit only the Docs changelist.
 await page.click(".cl-header:has-text('Docs')", { button: "right" });
 await shot("cl3-changelist-menu");
-await page.click(".menu-item:has-text('Commit Only This Changelist')");
+await page.click(".menu-item:has-text('Commit Only This')");
 check("draft message loaded", (await page.inputValue(".commit-message")) === "Document the release");
 check("commit button names the list", (await page.textContent(".commit-button")).includes("Docs"));
 await shot("cl4-ready");
@@ -140,7 +140,7 @@ check("the box of .ignore is off", await page.isDisabled(".cl-header:has-text('.
 await page.click(".cl-header:has-text('.ignore')", { button: "right" });
 await page.waitForTimeout(400);
 check("the menu cannot remove .ignore", await page.isDisabled(".menu-item:has-text('Remove Changelist')"));
-check("the menu cannot commit .ignore", await page.isDisabled(".menu-item:has-text('Commit Only This Changelist')"));
+check("the menu cannot commit .ignore", await page.isDisabled(".menu-item:has-text('Commit Only This')"));
 await page.keyboard.press("Escape");
 await shot("cl9-ignore");
 
@@ -220,7 +220,7 @@ await shot("cl10-drag-changelist");
 // Remove from Git, Keep Files in the menu of .ignore: `git rm --cached` of its tracked files.
 await page.click(".cl-header:has-text('.ignore')", { button: "right" });
 await page.waitForTimeout(400);
-await page.click(".menu-item:has-text('Remove from Git, Keep Files')");
+await page.click(".menu-item:has-text('Untrack Files')");
 await page.click(".dialog-buttons button:has-text('Remove from Git')");
 await within("git removes the tracked files of .ignore from the index", async () => {
   const st = git("status", "--porcelain").split("\n");

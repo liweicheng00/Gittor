@@ -108,7 +108,7 @@ function moveChangeMenu(f: LocalFile, line: number, at: { x: number; y: number }
     await changeListOp({ op: "moveLines", path, lines: [line], to });
     commitPanel.revealFile(path, f.list);
   };
-  const items: MenuItem[] = [{ header: "Move Change to Changelist" }];
+  const items: MenuItem[] = [{ header: "Move to Changelist" }];
   for (const l of commitPanel.lists) items.push({ label: l.name, disabled: l.id === current, action: () => void move(l.id) });
   items.push({
     label: "New Changelist…",
@@ -125,8 +125,8 @@ function moveChangeMenu(f: LocalFile, line: number, at: { x: number; y: number }
 export async function newChangeList(paths: string[] = []) {
   const r = await formDialog("New Changelist", [
     { key: "name", label: "Name", placeholder: "Feature work" },
-    { key: "comment", label: "Comment (the draft commit message)", type: "textarea" },
-  ], "Create", paths.length ? `${paths.length} file(s) move to the new changelist.` : "New changes go to Changes. Drag files to the new changelist, or move them with the context menu.");
+    { key: "comment", label: "Comment", type: "textarea" },
+  ], "Create", (paths.length ? `${paths.length} file(s) move to the new changelist.` : "New changes go to Changes. Drag files to the new changelist, or move them with the context menu.") + "\nComment: the draft commit message.");
   if (!r || !String(r.name).trim()) return;
   await changeListOp({ op: "create", name: String(r.name), comment: String(r.comment), paths });
 }
@@ -135,8 +135,8 @@ export async function editChangeList(l: ChangeListView) {
   // .ignore and Changes keep their names: only the comment changes.
   const r = await formDialog(`Edit Changelist ${l.name}`, [
     ...(l.fixed ? [] : [{ key: "name", label: "Name", value: l.name }]),
-    { key: "comment", label: "Comment (the draft commit message)", type: "textarea", value: l.comment },
-  ], "Save");
+    { key: "comment", label: "Comment", type: "textarea", value: l.comment },
+  ], "Save", "Comment: the draft commit message.");
   const name = l.fixed ? l.name : String(r?.name ?? "");
   if (!r || !name.trim()) return;
   await changeListOp({ op: "edit", id: l.id, name, comment: String(r.comment) });
@@ -197,9 +197,9 @@ async function commitFiles(files: LocalFile[], message: string, amend: boolean, 
     return;
   }
   const warnings = commitPanel.messageWarnings;
-  if (warnings.length && !(await confirmDialog("Commit message", `${warnings.join(" ")} Commit anyway?`, "Commit"))) return;
+  if (warnings.length && !(await confirmDialog("Commit message", "Commit anyway?", "Commit", false, [], warnings.join("\n")))) return;
   const conflicts = files.filter((f) => f.change.status === "U");
-  if (conflicts.length && !(await confirmDialog("Conflicts", `${conflicts.length} file(s) had conflicts. Commit them as they are in the working tree?`, "Commit"))) return;
+  if (conflicts.length && !(await confirmDialog("Conflicts", "Commit conflicted files?", "Commit", false, [], `${conflicts.length} file(s) had conflicts. Commit them as they are in the working tree?`))) return;
   if (amend && app.view?.headOid) {
     const published = app.refs.some((b) => b.kind === "remote" && b.oid === app.view!.headOid);
     if (published && !(await confirmDialog("Commit is pushed", "The last commit is on a remote branch already. After amend you must force-push. Continue?", "Amend", true))) return;

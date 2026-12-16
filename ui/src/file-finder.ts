@@ -39,7 +39,7 @@ function nameWithHits(name: string, hits: number[]): Node[] {
 
 export async function showFileFinder() {
   if (close) return;
-  const input = h("input", { class: "file-finder-input", placeholder: "Find a file by name", spellcheck: false, "aria-label": "Find a file by name" });
+  const input = h("input", { class: "file-finder-input", placeholder: "Find file", spellcheck: false, "aria-label": "Find a file by name" });
   const list = h("div", { class: "file-finder-list", role: "listbox" });
   const box = h("div", { class: "file-finder", role: "dialog", "aria-label": "Go to File" }, input, list);
   const backdrop = h("div", { class: "file-finder-backdrop" }, box);

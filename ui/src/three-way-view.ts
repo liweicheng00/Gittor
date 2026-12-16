@@ -5,7 +5,7 @@ import * as monaco from "./monaco";
 import type { FileContent } from "./api";
 import { editorFont, languageFor } from "./diff-view";
 import { merge3, splitLines, type Chunk } from "./diff3";
-import { h, icon } from "./dom";
+import { h, icon, infoTip } from "./dom";
 
 export interface ThreeWaySide {
   label: string;
@@ -87,17 +87,17 @@ export class ThreeWayView {
   }
 
   /** Shows a message in place of the editors. */
-  message(text: string) {
+  message(text: string, info?: string) {
     this.shownKey = "";
     this.body.hidden = true;
     this.msg.hidden = false;
-    this.msg.textContent = text;
+    this.msg.replaceChildren(text, info ? infoTip(info) : "");
     this.status.textContent = "";
   }
 
   /** Shows the three versions of a file: left, the common ancestor, right. */
   show(path: string, sides: [ThreeWaySide, ThreeWaySide, ThreeWaySide]) {
-    if (sides.some((s) => s.content.binary)) return this.message("Binary file. The contents cannot be compared as text.");
+    if (sides.some((s) => s.content.binary)) return this.message("Binary file", "The contents cannot be compared as text.");
     const texts = sides.map((s) => s.content.text ?? "");
     const key = JSON.stringify([path, sides.map((s) => s.label), texts]);
     if (key === this.shownKey) return;

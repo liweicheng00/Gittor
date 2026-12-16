@@ -14,7 +14,7 @@ await shot("d1-main");
 console.log("sidebar:", (await page.textContent(".sidebar-list")).replace(/\s+/g, " "));
 // working tree compare via context menu on HEAD row
 await page.click(".log-row.selected", { button: "right" });
-await page.click(".menu-item:has-text('Compare with Working Tree')");
+await page.click(".menu-item:has-text('Compare Working Tree')");
 await page.waitForTimeout(1500);
 await shot("d2-worktree");
 console.log("wt:", await page.textContent(".changes-title"), await page.textContent(".changes"));

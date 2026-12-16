@@ -7,7 +7,7 @@ import { onRepoChange, registerWindow } from "./windows";
 import { type KeyedItem, reconcile } from "./keyed";
 import type { Change, FileContent, OutgoingCommit, RevSpec } from "./api";
 import { statusName } from "./changes-panel";
-import { dragResize, formatDate, h, icon, rowSplitter, twisty } from "./dom";
+import { dragResize, formatDate, h, icon, infoTip, rowSplitter, twisty } from "./dom";
 import { fileIcon } from "./file-icon";
 import type { NoteHandlers, NoteItem } from "./note-layer";
 import { NotesPanel } from "./notes-panel";
@@ -85,9 +85,9 @@ export async function openCompare(leftRef: string, rightRef: string, cb: Compare
   const mode = h(
     "select",
     { class: "dialog-input compare-select", title: "Changes to Show" },
-    h("option", { value: "tips" }, "Files: left → right"),
-    h("option", { value: "base" }, "Files: common ancestor → right"),
-    h("option", { value: "three" }, "3 columns: left | common ancestor | right"),
+    h("option", { value: "tips" }, "Left → Right"),
+    h("option", { value: "base" }, "Base → Right"),
+    h("option", { value: "three" }, "3 Columns"),
   );
   const closeBtn = h("button", { class: "tb-button" }, "Close");
   const commitsEl = h("div", { class: "compare-commits" });
@@ -413,12 +413,12 @@ export async function openCompare(leftRef: string, rightRef: string, cb: Compare
       const cmp = await cb.compareRefs(left, worktree ? cb.head : right);
       if (req !== request) return;
       // The commits of the working tree are the commits of HEAD.
-      const rightCommits = worktree ? `${cb.head} (HEAD of the working tree)` : right;
+      const rightCommits = worktree ? `${cb.head} (worktree)` : right;
       const key = JSON.stringify([cmp, left, rightCommits]);
       if (key !== commitsKey) commitsEl.replaceChildren(
         ...(worktree && cmp.left === cmp.right
-          ? [h("div", { class: "muted-inline compare-none" }, `The working tree is on ${cb.head}, at the same commit as ${left}. The files below are its local changes.`)]
-          : [commitList(`In ${left}, not in ${rightCommits}`, cmp.onlyLeft), commitList(`In ${rightCommits}, not in ${left}`, cmp.onlyRight)]),
+          ? [h("div", { class: "muted-inline compare-none" }, "Same commit", infoTip(`The working tree is on ${cb.head}, at the same commit as ${left}. The files below are its local changes.`))]
+          : [commitList(`Only in ${left}`, cmp.onlyLeft), commitList(`Only in ${rightCommits}`, cmp.onlyRight)]),
       );
       baseOid = cmp.base;
       conflicts = new Set(threeWay && !worktree && cb.conflicts ? await cb.conflicts(cmp.left, cmp.right).catch(() => []) : []);
@@ -460,7 +460,7 @@ export async function openCompare(leftRef: string, rightRef: string, cb: Compare
       files.sort(order);
       if (req !== request) return;
       d.setSides(fromBase ? `common ancestor ${cmp.base?.slice(0, 8) ?? "(none)"}` : left, rightName);
-      sameText = fromBase ? `${rightName} has no file changes since the common ancestor.` : "The two sides have the same files.";
+      sameText = fromBase ? "No changes" : "No differences";
       const first = path ? files.findIndex((f) => f.path === path) : -1;
       selected = quiet ? Math.max(0, first) : -1;
       renderFiles();

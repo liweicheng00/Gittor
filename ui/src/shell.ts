@@ -353,11 +353,11 @@ export function updateStatus(background = false) {
   const changed = app.repoState?.changedFiles ?? 0;
   setText(statusLeft, app.view.root + (changed ? `  ·  ${changed} changed file${changed === 1 ? "" : "s"}` : ""));
   const commits = app.view.filtered
-    ? `${app.view.rowCount.toLocaleString()} of ${app.view.totalCommits.toLocaleString()} commits match the filter`
+    ? `${app.view.rowCount.toLocaleString()}/${app.view.totalCommits.toLocaleString()} matched`
     : `${app.view.totalCommits.toLocaleString()} commits`;
-  setText(statusMid, commits + (app.view.collapsed ? ` · ${app.view.rowCount.toLocaleString()} rows shown, linear branches collapsed` : ""));
+  setText(statusMid, commits + (app.view.collapsed ? ` · ${app.view.rowCount.toLocaleString()} rows (collapsed)` : ""));
   filterBar.setInfo(app.view.filtered ? `${app.view.rowCount.toLocaleString()} of ${app.view.totalCommits.toLocaleString()}` : "");
-  if (!app.busy && !background) statusActivity.textContent = `loaded in ${app.view.loadMs} ms`;
+  if (!app.busy && !background) statusActivity.textContent = `${app.view.loadMs} ms`;
 }
 
 /** Shows or hides the diff panel. The panel comes back with the size that it had. */

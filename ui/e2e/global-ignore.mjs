@@ -74,24 +74,24 @@ try {
 
   // The default file, before it exists. A chip adds its pattern; the text is then not saved.
   await openIgnorePage();
-  check("the page names the default file", (await text(".ignore-path")).includes(ignoreFile) && (await text(".ignore-path")).includes("The default file of git"));
-  check("the page says that the file does not exist yet", (await status()).includes("does not exist yet"));
+  check("the page names the default file", (await text(".ignore-path")).includes(ignoreFile) && (await text(".ignore-path")).includes("Git default"));
+  check("the page says that the file does not exist yet", (await status()).includes("New file"));
   await page.click(".ignore-chip:has-text('.idea/')");
   check("the chip adds its line", (await page.inputValue(".ignore-text")) === ".idea/\n");
   check("the chip shows that the line is there", (await page.$(".ignore-chip.on:has-text('.idea/')")) !== null);
   check("the text is not saved", (await status()) === "Not saved");
   await page.fill(".ignore-check-path", ".idea/workspace.xml");
   await page.click(".settings-content button:has-text('Check')");
-  await within("a check asks for a save first", async () => (await text(".ignore-check-result")).includes("Save the file first"));
+  await within("a check asks for a save first", async () => (await text(".ignore-check-result")).includes("Save first"));
 
   // Save makes the file. The check then names the pattern, the file and the line.
   await page.click(".settings-content button:text-is('Save')");
   await within("Save makes the file", async () => existsSync(ignoreFile) && readFileSync(ignoreFile, "utf8") === ".idea/\n");
   await page.click(".settings-content button:has-text('Check')");
-  await within("the check names the pattern", async () => (await text(".ignore-check-result")).includes(`Git ignores .idea/workspace.xml: .idea/ (${ignoreFile}, line 1)`));
+  await within("the check names the pattern", async () => (await text(".ignore-check-result")).includes("Ignored: .idea/") && ((await page.getAttribute(".ignore-check-result .info-tip", "title")) ?? "").includes(`Git ignores .idea/workspace.xml: .idea/ (${ignoreFile}, line 1)`));
   await page.fill(".ignore-check-path", "src/main.rs");
   await page.press(".ignore-check-path", "Enter");
-  await within("a path without a pattern", async () => (await text(".ignore-check-result")).includes("No pattern matches"));
+  await within("a path without a pattern", async () => (await text(".ignore-check-result")).includes("Not ignored"));
   await page.fill(".ignore-check-path", ".idea/workspace.xml");
   await page.press(".ignore-check-path", "Enter");
   await shot("gi1-saved-and-checked");
@@ -100,7 +100,7 @@ try {
 
   // A file of the Changes tab: the menu opens the page with its name added. OK saves it.
   await page.click(".cl-file:has(.path:text-is('.DS_Store'))", { button: "right" });
-  await page.click(".menu-item:has-text('Ignore in All Repositories')");
+  await page.click(".menu-item:has-text('Ignore Globally')");
   await page.waitForSelector(".settings-dialog .ignore-text:not([disabled])");
   await within("the page opens with the name added", async () => (await page.inputValue(".ignore-text")) === ".idea/\n.DS_Store\n" && (await status()) === "Not saved");
   await shot("gi2-from-changes");

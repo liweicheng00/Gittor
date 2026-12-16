@@ -59,11 +59,11 @@ await within("into origin/main: the done branches, fix/readme and uat", async ()
 check("uat is not checked", !(await page.isChecked(".merged-row:has-text('uat') input")));
 await shot("dm0-merged-into");
 // The field takes no automatic capitals or corrections.
-await page.click(".merged-mode:has-text('each one tracks') input[type=radio]");
+await page.click(".merged-mode:has-text('Merged into upstream') input[type=radio]");
 await page.click(".merged-patterns");
 check("no autocorrect in the field", (await page.getAttribute(".merged-patterns", "autocorrect")) === "off" && (await page.getAttribute(".merged-patterns", "autocapitalize")) === "off");
 await within("the preview shows the merged branches only", async () => (await rows()) === "done-1,done-2");
-const note = (await page.textContent(".dialog")) ?? "";
+const note = (await page.getAttribute(".merged-how", "title")) ?? "";
 check("the note says how git finds them", note.includes(native ? "Git finds the branches" : "older than 2.56"));
 await page.click(".merged-row:has-text('done-2') input");
 await within("the summary counts the chosen branches", async () => ((await page.textContent(".merged-summary")) ?? "").startsWith("1 of 2"));
@@ -84,7 +84,7 @@ check("done-1 tracks origin/main again", git("rev-parse", "--abbrev-ref", "done-
 // A bad pattern shows the error of git, and Enter in the field only loads the preview again.
 await page.click(".group-header:has-text('Local')", { button: "right" });
 await page.click(".menu-item:has-text('Delete Merged Branches')");
-await page.click(".merged-mode:has-text('each one tracks') input[type=radio]");
+await page.click(".merged-mode:has-text('Merged into upstream') input[type=radio]");
 await page.fill(".merged-patterns", "no-such-branch");
 await page.press(".merged-patterns", "Enter");
 await within("a bad pattern shows the error", async () => ((await page.textContent(".merged-list")) ?? "").includes("not a valid branch or pattern"));
@@ -102,7 +102,7 @@ await shot("dm3-changed");
 // The list again, then the delete.
 await page.click(".group-header:has-text('Local')", { button: "right" });
 await page.click(".menu-item:has-text('Delete Merged Branches')");
-await page.click(".merged-mode:has-text('each one tracks') input[type=radio]");
+await page.click(".merged-mode:has-text('Merged into upstream') input[type=radio]");
 await page.fill(".merged-patterns", "origin/main");
 await page.press(".merged-patterns", "Enter");
 await within("the new list has the new branch", async () => (await rows()) === "done-1,done-2,done-3");
@@ -126,7 +126,7 @@ await page.click(".group-header:has-text('Local')", { button: "right" });
 await page.click(".menu-item:has-text('Delete Merged Branches')");
 await within("the worktree branch shows", async () => (await rows()) === "fix/readme,wt-done");
 check("it is not checked at first", !(await page.isChecked(".merged-row:has-text('wt-done') input")));
-check("the row names the worktree", ((await page.textContent(".merged-row:has-text('wt-done')")) ?? "").includes("is removed too"));
+check("the row names the worktree", ((await page.textContent(".merged-row:has-text('wt-done')")) ?? "").includes("removes "));
 await shot("dm4-worktree");
 await page.click(".merged-row:has-text('fix/readme') input");
 await page.click(".merged-row:has-text('wt-done') input");

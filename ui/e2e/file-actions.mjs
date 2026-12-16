@@ -57,7 +57,7 @@ await shot("fa2-local-changes");
 // Compare branches as commit lists.
 await page.click(".lp-tab[aria-label^='Branches']");
 await page.click(".branch:has(.branch-name:text-is('feature/cli'))", { button: "right" });
-await page.click(".menu-item:has-text('Show Commits Not in main')");
+await page.click(".menu-item:has-text('Not in main')");
 await page.waitForTimeout(2000);
 const subjects = await page.$$eval(".log-row .subject-text", (e) => e.map((x) => x.textContent));
 console.log("not in main:", subjects);

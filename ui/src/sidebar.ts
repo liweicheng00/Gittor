@@ -56,7 +56,7 @@ export class Sidebar {
   private remoteTags: { remote: string; names: Set<string> } | null = null;
 
   constructor() {
-    this.search = h("input", { class: "sidebar-search", placeholder: "Search branches and tags", spellcheck: false });
+    this.search = h("input", { class: "sidebar-search", placeholder: "Search refs", spellcheck: false });
     this.search.addEventListener("input", () => this.render());
     this.list = h("div", { class: "sidebar-list" });
     copySource(this.list, () => this.selected.map((b) => b.name).join("\n"));

@@ -1,7 +1,7 @@
 // Reviews tab: the local reviews of the repository, to switch between them fast.
 
 import type { ReviewSummary } from "./api";
-import { formatDate, h, icon } from "./dom";
+import { formatDate, h, icon, infoTip } from "./dom";
 
 export class ReviewPanel {
   readonly el: HTMLElement;
@@ -47,7 +47,7 @@ export class ReviewPanel {
   private render() {
     if (!this.reviews.length) {
       this.list.replaceChildren(
-        h("div", { class: "muted commit-empty" }, "There are no reviews. Right-click a branch and choose Review Branch, or click New Review."),
+        h("div", { class: "muted commit-empty" }, "No reviews", infoTip("There are no reviews. Right-click a branch and choose Review Branch, or click New Review.")),
       );
       return;
     }

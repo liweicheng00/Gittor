@@ -1,6 +1,6 @@
 // The welcome screen. Mod+O shows it over an open repository too, to choose another project.
 
-import { h, icon } from "./dom";
+import { h, icon, infoTip } from "./dom";
 import { askForRepo, cloneRepo, openRepo } from "./repo";
 import { learnRecentProjects, recentRows } from "./recent";
 import { removeRecent } from "./settings";
@@ -93,8 +93,7 @@ function renderWelcome() {
       "div",
       { class: "welcome-card" },
       h("div", { class: "welcome-logo" }, h("span", { class: "dot a" }), h("span", { class: "dot b" }), h("span", { class: "dot c" })),
-      h("h1", {}, "Gittor"),
-      h("p", { class: "muted-inline" }, "A light git log viewer with the commit graph of IntelliJ."),
+      h("h1", {}, "Gittor", infoTip("A light git log viewer with the commit graph of IntelliJ.")),
       h("div", { class: "welcome-actions" }, open, clone),
       settingsLink,
       rows.length ? h("div", { class: "recent-title" }, "Recent repositories") : "",

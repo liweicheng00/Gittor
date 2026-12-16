@@ -31,13 +31,13 @@ await page.waitForSelector(".sidebar .branch", { timeout: 30000 });
 
 // main and feature/cli.
 await page.click(".group-header:has-text('Local') ~ .branch:has-text('feature/cli') >> nth=0", { button: "right" });
-await page.click(".menu-item:has-text('Compare Branches: main and feature/cli')");
+await page.click(".menu-item:has-text('Compare Branches…')");
 await page.waitForSelector(".compare-commit");
 const onlyCli = git("log", "--format=%s", "main..feature/cli").split("\n").filter(Boolean);
 const onlyMain = git("log", "--format=%s", "feature/cli..main").split("\n").filter(Boolean);
 await within("both commit groups show with their counts", async () => {
   const g = await groups();
-  return g.length === 2 && g[0].includes("In main, not in feature/cli") && g[0].endsWith(String(onlyMain.length)) && g[1].endsWith(String(onlyCli.length));
+  return g.length === 2 && g[0].includes("Only in main") && g[0].endsWith(String(onlyMain.length)) && g[1].endsWith(String(onlyCli.length));
 });
 check("the commits of feature/cli show", (await page.textContent(".compare-group >> nth=1")).includes(onlyCli[0]));
 const tipFiles = git("diff", "--name-only", "main", "feature/cli").split("\n").filter(Boolean);
@@ -85,7 +85,7 @@ await within("the diff shows again", async () => (await page.isVisible(".history
 
 // Swap.
 await page.click(".compare-header button[title='Swap Sides']");
-await within("swap exchanges the sides", async () => (await groups())[0]?.includes("In feature/cli, not in main"));
+await within("swap exchanges the sides", async () => (await groups())[0]?.includes("Only in feature/cli"));
 
 // The working tree on the right: the local change of main.rs shows.
 await page.selectOption(".compare-header select >> nth=0", "main");
@@ -102,7 +102,7 @@ await within("the log selects the commit", async () => (await page.textContent("
 
 // The window opens again with the height of the drag.
 await page.click(".group-header:has-text('Local') ~ .branch:has-text('feature/cli') >> nth=0", { button: "right" });
-await page.click(".menu-item:has-text('Compare Branches: main and feature/cli')");
+await page.click(".menu-item:has-text('Compare Branches…')");
 await page.waitForSelector(".compare-commit");
 check("the height stays", Math.abs((await commitsHeight()) - h1) < 3);
 await page.keyboard.press("Escape");

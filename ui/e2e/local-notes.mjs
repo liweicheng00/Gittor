@@ -140,7 +140,7 @@ await compareOf("main.rs");
 await within("the note stays after a reload", async () => (await chips()).length === 1);
 
 // The list of the notes under the diff: Copy All, and a note on the whole file.
-await within("the window lists the notes of the file", async () => ((await page.textContent(`${win} .review-notes-title`).catch(() => "")) ?? "").includes("Notes in main.rs"));
+await within("the window lists the notes of the file", async () => ((await page.textContent(`${win} .review-notes-title`).catch(() => "")) ?? "").includes("Notes: main.rs"));
 check("the list has the resolved note on line 2", (await page.$$(`${win} .review-note.resolved`)).length === 1);
 await page.fill(`${win} .review-file-note-input`, "Split this file");
 await page.press(`${win} .review-file-note-input`, "Enter");

@@ -26,7 +26,7 @@ await page.waitForSelector(".log-row", { timeout: 30000 });
 
 // Open the editor from the oldest commit of the branch.
 await page.click(row("A add notes"), { button: "right" });
-await menu("Interactively Rebase from Here");
+await menu("Interactive Rebase");
 await page.waitForSelector(".rebase-dialog .rebase-row");
 await within("the check finds no conflict at the start", async () => (await statuses()).every((s) => s.includes("ok")));
 check("the primary button is Run Rebase", (await page.textContent(".rebase-dialog .dialog-buttons .primary")) === "Run Rebase");
@@ -57,11 +57,11 @@ await page.mouse.move(bGrip.x + 5, bGrip.y + bGrip.height / 2 + 10);
 await page.mouse.move(aBox.x + 40, aBox.y + aBox.height - 3);
 await page.mouse.up();
 await within("the drag makes a conflict on notes.md", async () => (await statuses()).some((s) => s.includes("conflict") && s.includes("notes.md")));
-check("the button becomes Run and Stop at the Conflict", (await page.textContent(".rebase-dialog .dialog-buttons .primary")) === "Run and Stop at the Conflict");
+check("the button becomes Run to Conflict", (await page.textContent(".rebase-dialog .dialog-buttons .primary")) === "Run to Conflict");
 await shot("rebase2-conflict");
 
 // Copy for an Agent writes the task to the clipboard.
-await page.click(".rebase-dialog .dialog-buttons button:has-text('Copy for an Agent')");
+await page.click(".rebase-dialog .dialog-buttons button:has-text('Copy for Agent')");
 await within("the clipboard holds the agent task", async () => (await page.evaluate(() => navigator.clipboard.readText())).includes("# Rebase task from Gittor"));
 const text = await page.evaluate(() => navigator.clipboard.readText());
 check("the task names the conflict file", text.includes("CONFLICT in notes.md"));

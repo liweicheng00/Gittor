@@ -8,7 +8,7 @@ import DOMPurify from "dompurify";
 import type { MermaidSvg } from "./api";
 import * as monaco from "./monaco";
 import { type KeyedItem, reconcile } from "./keyed";
-import { h } from "./dom";
+import { h, infoTip } from "./dom";
 import { resolvePath, slug, type Block } from "./markdown-model";
 
 /** What the preview needs from the app. */
@@ -95,7 +95,7 @@ function languageOf(info: string): string | undefined {
 }
 
 /** A note in place of an image that the preview does not show. */
-const imageNote = (text: string, title: string) => h("span", { class: "md-image-note", title }, text);
+const imageNote = (text: string, info: string, title: string) => h("span", { class: "md-image-note", title }, text, infoTip(info));
 
 /** Renders Markdown. The images and the colors of the code come a little later. */
 export function renderMarkdown(text: string, ctx: PreviewContext): HTMLElement {
@@ -113,19 +113,19 @@ export function renderMarkdown(text: string, ctx: PreviewContext): HTMLElement {
     try {
       host = new URL(url, "https://x").host;
     } catch {}
-    img.replaceWith(imageNote(`Image from ${host} is blocked`, `${img.alt ? `${img.alt}\n` : ""}${url}\nThe preview does not load images from the network.`));
+    img.replaceWith(imageNote("Image blocked", `Image from ${host} is blocked`, `${img.alt ? `${img.alt}\n` : ""}${url}\nThe preview does not load images from the network.`));
   }
   for (const img of root.querySelectorAll<HTMLImageElement>("img[data-path]")) {
     const link = img.dataset.path ?? "";
     const path = resolvePath(ctx.dir, link);
     if (!path || !ctx.loadImage) {
-      img.replaceWith(imageNote(`Image ${link} is not in the repository`, link));
+      img.replaceWith(imageNote("Image not found", `Image ${link} is not in the repository`, link));
       continue;
     }
     ctx
       .loadImage(path)
-      .then((url) => (url ? (img.src = url) : img.replaceWith(imageNote(`Image ${path} is not found`, path))))
-      .catch(() => img.replaceWith(imageNote(`Image ${path} is not found`, path)));
+      .then((url) => (url ? (img.src = url) : img.replaceWith(imageNote("Image not found", `Image ${path} is not found`, path))))
+      .catch(() => img.replaceWith(imageNote("Image not found", `Image ${path} is not found`, path)));
   }
   for (const code of root.querySelectorAll<HTMLElement>("pre > code.language-mermaid")) showMermaid(code.parentElement!, code.textContent ?? "", ctx);
   for (const code of root.querySelectorAll<HTMLElement>("pre > code")) {
@@ -183,7 +183,7 @@ function showMermaid(pre: HTMLElement, source: string, ctx: PreviewContext) {
         pre.replaceWith(img);
       } else {
         const first = (r.error ?? "").split("\n")[0].slice(0, 160);
-        box.prepend(h("div", { class: "md-image-note md-mermaid-note", title: r.error ?? "" }, `This Mermaid diagram is not shown: ${first}`));
+        box.prepend(h("div", { class: "md-image-note md-mermaid-note", title: r.error ?? "" }, "Diagram not shown", infoTip(`This Mermaid diagram is not shown: ${first}`)));
       }
     })
     .catch(() => {});

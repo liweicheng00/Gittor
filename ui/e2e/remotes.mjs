@@ -58,10 +58,10 @@ await within("the sidebar shows the new name", async () => (await sidebarText())
 // Push a tag to the remote, then delete it there.
 await page.click(".group-header:has-text('Tags')");
 await page.click(".branch:has-text('v0.2.0')", { button: "right" });
-await page.click(".menu-item:has-text('Push Tag to mirror')");
+await page.click(".menu-item:has-text('Push to mirror')");
 await within("the tag is on the remote", async () => run(backup, "tag", "-l", "v0.2.0") === "v0.2.0");
 await page.click(".branch:has-text('v0.2.0')", { button: "right" });
-await page.click(".menu-item:has-text('Delete Tag from mirror')");
+await page.click(".menu-item:has-text('Delete from mirror')");
 await page.click(".dialog-buttons button:has-text('Delete')");
 await within("the tag is gone from the remote", async () => run(backup, "tag", "-l", "v0.2.0") === "");
 check("the local tag stays", git("tag", "-l", "v0.2.0") === "v0.2.0");

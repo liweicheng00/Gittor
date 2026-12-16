@@ -27,7 +27,7 @@ export function dragTab(root: string, down: MouseEvent, on: DragHandlers) {
   const startY = down.clientY;
   let dragging = false;
   let detach = false;
-  const hint = h("div", { class: "tab-detach-hint" }, "Release to open in a new window");
+  const hint = h("div", { class: "tab-detach-hint" }, "New Window");
   const move = (e: MouseEvent) => {
     if (!dragging && Math.hypot(e.clientX - startX, e.clientY - startY) < 6) return;
     dragging = true;

@@ -64,7 +64,7 @@ await page.dblclick(".cl-file:has(.path:text-is('parser.rs'))");
 await page.waitForSelector(`${win} .compare-file`);
 await within("each change has a revert button", async () => (await glyphs()).length === 2);
 check("the buttons are in the middle: in the gutter of the right side", (await page.$$(`${win} .editor.modified .revert-glyph`)).length === 2);
-check("the commits part says that the working tree is on main", ((await page.textContent(`${win} .compare-commits`)) ?? "").includes("The working tree is on main, at the same commit as main"));
+check("the commits part says that the working tree is on main", ((await page.textContent(`${win} .compare-commits`)) ?? "").includes("Same commit") && ((await page.getAttribute(`${win} .compare-none .info-tip`, "title")) ?? "").includes("The working tree is on main, at the same commit as main"));
 await shot("cr1-compare");
 
 // The button of the first change.

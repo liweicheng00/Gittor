@@ -79,7 +79,7 @@ export async function offerContinue() {
   const name = { merge: "merge", rebase: "rebase", "cherry-pick": "cherry-pick", revert: "revert" }[st.operation];
   asking = true;
   try {
-    if (await confirmDialog("All Conflicts Are Resolved", `No conflicts are left. Continue the ${name}?`, "Continue")) {
+    if (await confirmDialog("All Resolved", `Continue ${name}?`, "Continue")) {
       await runOp({ op: "continue" }, "Continuing");
     }
   } finally {

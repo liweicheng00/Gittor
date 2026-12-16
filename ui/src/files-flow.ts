@@ -163,7 +163,7 @@ async function openFile(path: string, again = false) {
     if (req !== fileRequest || active !== path) return;
     if (pair.right.missing) {
       notesPanel.clear();
-      return ed.message("The file is not in the working tree.");
+      return ed.message("Not in worktree");
     }
     ed.showFile(path, pair.right);
     if (pair.right.binary) return notesPanel.clear();
@@ -199,7 +199,7 @@ filesPanel.onMenu = (path, e) => {
     { label: "Open in Editor", shortcut: keymap.shortcut("openInEditor"), action: () => void openInEditor(path) },
     { label: "Show History", disabled: change?.change.status === "?", action: () => showHistory(path) },
     {
-      label: "Show in the Changes Tab",
+      label: "Show in Changes",
       disabled: !change,
       action: () => {
         if (!change) return;

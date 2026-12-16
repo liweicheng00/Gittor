@@ -330,7 +330,7 @@ export class NoteLayer {
 
   draftCard(line: number, end: number): HTMLElement {
     const lines = end > line ? `lines ${line}-${end}` : `line ${line}`;
-    const text = h("textarea", { class: "note-card-input", rows: 3, placeholder: `A note on ${lines}`, spellcheck: false });
+    const text = h("textarea", { class: "note-card-input", rows: 3, placeholder: `Note on ${lines}`, spellcheck: false });
     text.value = this.draftText;
     text.addEventListener("input", () => (this.draftText = text.value));
     const cancel = () => {
@@ -376,7 +376,7 @@ export class NoteLayer {
     return h(
       "div",
       { class: "note-card draft", "data-line": line },
-      h("div", { class: "note-card-head" }, icon("note"), h("span", {}, `New note on L${lineRange({ line, endLine: end })}`)),
+      h("div", { class: "note-card-head" }, icon("note"), h("span", {}, `New note L${lineRange({ line, endLine: end })}`)),
       text,
       h("div", { class: "note-card-buttons" }, h("span", { class: "muted-inline" }, "Ctrl+Enter"), h("span", { class: "spacer" }), no, add),
     );

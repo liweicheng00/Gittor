@@ -112,7 +112,7 @@ commitPanel.onFileMenu = (files, e) => {
   if (untracked.length) {
     items.push(
       { label: "Add to Git", action: () => void runOp({ op: "addFiles", paths: untracked.map((f) => f.change.path) }, "Adding files") },
-      { label: "Ignore in All Repositories…", action: () => void openSettings("ignore", globalPatterns(untracked.map((f) => f.change.path))) },
+      { label: "Ignore Globally…", action: () => void openSettings("ignore", globalPatterns(untracked.map((f) => f.change.path))) },
       { label: "Delete…", action: () => void deleteUnversioned(untracked) },
     );
   }
@@ -137,7 +137,7 @@ commitPanel.onFileMenu = (files, e) => {
 };
 commitPanel.onListMenu = (l, e) =>
   showMenu(e.clientX, e.clientY, [
-    { label: "Commit Only This Changelist", disabled: !l.changes.length || l.id === IGNORE_LIST, action: () => { commitPanel.includeOnly(l.id); commitPanel.focusMessage(); } },
+    { label: "Commit Only This", disabled: !l.changes.length || l.id === IGNORE_LIST, action: () => { commitPanel.includeOnly(l.id); commitPanel.focusMessage(); } },
     { separator: true },
     { label: "New Changelist…", action: () => void newChangeList() },
     { label: "Edit Changelist…", action: () => void editChangeList(l) },
@@ -145,7 +145,7 @@ commitPanel.onListMenu = (l, e) =>
     { separator: true },
     { label: "Stash Changelist…", disabled: !l.changes.length, action: () => void stashChanges(l.changes.flatMap((c) => (c.old_path ? [c.path, c.old_path] : [c.path])), false, l.name) },
     { label: "Rollback…", disabled: !l.changes.length, action: () => void rollback(l.changes.map((c) => ({ key: `f:${c.path}`, change: c, list: l.id }))) },
-    ...(l.id === IGNORE_LIST ? [{ separator: true } as const, { label: "Remove from Git, Keep Files…", disabled: !tracked(l).length, action: () => void untrack(tracked(l)) }] : []),
+    ...(l.id === IGNORE_LIST ? [{ separator: true } as const, { label: "Untrack Files…", disabled: !tracked(l).length, action: () => void untrack(tracked(l)) }] : []),
   ]);
 /** The files of a changelist that the index has: all but unversioned files and deletions of the index. */
 const tracked = (l: { changes: { status: string; path: string }[] }) => [...new Set(l.changes.filter((c) => c.status !== "?" && c.status !== "D").map((c) => c.path))];
@@ -158,7 +158,7 @@ async function untrack(paths: string[]) {
 }
 commitPanel.onUnversionedMenu = (e) => {
   showMenu(e.clientX, e.clientY, [
-    { label: "Add All to Git", action: () => void api.localChanges().then((lc) => runOp({ op: "addFiles", paths: lc.unversioned }, "Adding files")) },
+    { label: "Add All", action: () => void api.localChanges().then((lc) => runOp({ op: "addFiles", paths: lc.unversioned }, "Adding files")) },
     { label: "Delete All…", action: () => void api.localChanges().then((lc) => deleteUnversioned(lc.unversioned.map((p) => ({ key: `u:${p}`, change: { status: "?", path: p, old_path: null }, list: null })))) },
   ]);
 };

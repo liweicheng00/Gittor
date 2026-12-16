@@ -294,13 +294,13 @@ export class CommitPanel {
     return this.data?.hunks[path] ?? null;
   }
 
-  private emptyText = "Open a repository to see its local changes.";
+  private emptyText = "No repository";
   /** The changes that the list shows, to skip a draw of the same list. */
   private shownKey = "";
 
   clear(message?: string) {
     this.shownKey = "";
-    this.emptyText = message ?? "Open a repository to see its local changes.";
+    this.emptyText = message ?? "No repository";
     this.data = null;
     this.files = [];
     this.included.clear();
@@ -363,7 +363,9 @@ export class CommitPanel {
   checkMessage() {
     const w = this.messageWarnings;
     this.warnings.hidden = !w.length;
-    this.warnings.replaceChildren(...w.map((x) => h("div", {}, icon("warning"), " ", x)));
+    // One warning icon. Its tooltip lists the problems, one on each line.
+    if (w.length) this.warnings.replaceChildren(h("span", { class: "info-tip", tabIndex: 0, title: w.join("\n"), "aria-label": w.join(" "), role: "note", style: { color: "inherit" } }, icon("warning")));
+    else this.warnings.replaceChildren();
   }
 
   get messageText(): string {
@@ -571,7 +573,7 @@ export class CommitPanel {
       rows.push(this.headerItem(UNVERSIONED, UNVERSIONED, files.map((f) => f.key), null));
       if (!this.collapsed.has(UNVERSIONED)) this.appendFiles(rows, UNVERSIONED, files);
     }
-    if (!this.files.length) rows.push({ key: "empty", sig: "", build: () => h("div", { class: "muted commit-empty" }, "There are no local changes.") });
+    if (!this.files.length) rows.push({ key: "empty", sig: "", build: () => h("div", { class: "muted commit-empty" }, "No changes") });
     reconcile(this.tree, rows);
     this.paintSelection();
     // No scroll here: a reload must not move the list of the user.

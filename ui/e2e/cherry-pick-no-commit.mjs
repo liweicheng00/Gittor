@@ -35,7 +35,7 @@ await page.waitForSelector(".log-row", { timeout: 30000 });
 await page.click(".log-row:has-text('Add a CLI entry point')", { button: "right" });
 await page.waitForTimeout(400);
 await shot("cpn1-menu");
-await page.click(".menu-item:has-text('Cherry-Pick without Commit')");
+await page.click(".menu-item:has-text('Cherry-Pick (No Commit)')");
 await within("the commit adds cli.rs as a local change", async () => git("status", "--porcelain", "cli.rs") === "A  cli.rs");
 check("HEAD stays", git("rev-parse", "HEAD") === head);
 check("the local change of main.rs stays", readFileSync(`${repo}/main.rs`, "utf8") === mainBefore);

@@ -56,7 +56,7 @@ export async function openRemotesDialog(cb: RemotesCallbacks) {
               ),
             ),
           )
-        : [h("p", { class: "settings-hint" }, "The repository has no remote.")]),
+        : [h("p", { class: "settings-hint" }, "No remotes")]),
     );
   };
   const add = h("button", {}, "Add Remote…");

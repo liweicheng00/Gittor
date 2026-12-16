@@ -44,7 +44,7 @@ export function dragRow(down: MouseEvent, opts: DragOptions) {
     ghost.classList.toggle("fixup", fixup);
     const rs = rows();
     rs[from]?.classList.add("drag-source");
-    let text = "Drop on a commit to squash it, or between two commits to move it";
+    let text = "Squash or move";
     for (let i = 0; i < rs.length; i++) {
       const box = rs[i].getBoundingClientRect();
       if (lastY < box.top || lastY > box.bottom) continue;
@@ -61,7 +61,7 @@ export function dragRow(down: MouseEvent, opts: DragOptions) {
         let to = after ? i + 1 : i;
         if (from < to) to -= 1; // the row leaves its place first
         decision = { kind: "move", from, to };
-        text = to === from ? "Release to keep the place" : `Move "${subject(from)}" ${after ? "below" : "above"} "${subject(i)}"`;
+        text = to === from ? "Keep place" : `Move "${subject(from)}" ${after ? "below" : "above"} "${subject(i)}"`;
       }
       break;
     }

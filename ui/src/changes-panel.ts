@@ -62,7 +62,7 @@ export class ChangesPanel {
       this.parentBar,
       this.list,
     );
-    this.setMessage("Select a commit to see its changes.");
+    this.setMessage("Select a commit");
   }
 
   /** Shows the parents of a merge commit to choose from; an empty list hides the choice. */

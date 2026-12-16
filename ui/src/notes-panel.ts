@@ -16,7 +16,7 @@ export class NotesPanel {
   readonly el: HTMLElement;
   private readonly title = h("div", { class: "review-notes-title" });
   private readonly list = h("div", { class: "review-notes-list" });
-  private readonly input = h("input", { class: "review-file-note-input", placeholder: "A note on the whole file (Enter adds it)", spellcheck: false });
+  private readonly input = h("input", { class: "review-file-note-input", placeholder: "Note on file", spellcheck: false });
   private readonly addBtn = h("button", { class: "tb-button" }, "Add");
   private handlers: NotesPanelHandlers | null = null;
   /** The note that the user edits now, and the last arguments of set(), to draw the list again. */
@@ -49,7 +49,7 @@ export class NotesPanel {
   }
 
   /** Shows the notes of a file. `heading` is the text at the top of the list. */
-  set(path: string, notes: NoteItem[], handlers: NotesPanelHandlers, heading = `Notes in ${path}`) {
+  set(path: string, notes: NoteItem[], handlers: NotesPanelHandlers, heading = `Notes: ${path}`) {
     if (this.last?.path !== path || !notes.some((n) => n.id === this.editingId)) this.editingId = null;
     this.last = { path, notes, heading };
     this.handlers = handlers;

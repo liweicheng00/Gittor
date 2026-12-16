@@ -45,7 +45,7 @@ await page.waitForSelector(".sidebar .branch", { timeout: 30000 });
 
 // Group Branches by Prefix: folders for feature/, fix/ and topic/.
 await page.click(".tb-button:has-text('View')");
-await menu("Group Branches by Prefix");
+await menu("Group by Prefix");
 await within("the Local group has folders", async () => (await page.$$eval(".sidebar .branch-folder .branch-name", (els) => els.map((e) => e.textContent))).join(",").includes("feature,fix,topic"));
 check("a branch in a folder shows its last part", ((await page.textContent(branch("fix/readme"))) ?? "").includes("readme") && !((await page.textContent(branch("fix/readme"))) ?? "").includes("fix/"));
 await shot("bt1-folders");
@@ -64,7 +64,7 @@ await within("Undo moves fix/readme back", async () => git("rev-parse", "fix/rea
 
 // Checkout and Rebase onto Current: topic/readme gets the commit of main and is checked out.
 await page.click(branch("topic/readme"), { button: "right" });
-await menu("Checkout and Rebase onto main");
+await menu("Checkout & Rebase");
 await within("topic/readme is checked out and on top of main", async () => git("branch", "--show-current") === "topic/readme" && git("log", "--format=%s", "-2").endsWith("Main moves on"));
 check("the local changes stay", git("status", "--porcelain").includes("main.rs"));
 await page.click(".toast button:has-text('Undo') >> nth=-1");

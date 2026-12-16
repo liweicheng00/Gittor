@@ -7,7 +7,7 @@ import { branchButton, type PickerSection } from "./branch-picker";
 import { onRepoChange, registerWindow } from "./windows";
 import type { Change, FileContent, ReviewComment, ReviewDetail, ReviewEdit, ReviewSummary, RevSpec } from "./api";
 import { statusName } from "./changes-panel";
-import { copyText, dragResize, formatDate, h, icon, rowSplitter, twisty } from "./dom";
+import { copyText, dragResize, formatDate, h, icon, infoTip, rowSplitter, twisty } from "./dom";
 import { fileIcon } from "./file-icon";
 import { buildTree, treeOrder, walkTree } from "./file-tree";
 import { sharedDiff } from "./history-view";
@@ -73,7 +73,7 @@ export async function openReview(branch: string, cb: ReviewCallbacks, path?: str
     "review-switcher",
     () => [
       ["Reviews", cb.list().map((r) => ({ value: r.branch, label: `${r.branch} → ${r.base}`, current: r.branch === current, detail: cb.authorOf(r.branch) }))],
-      ...cb.branches().map(([title, items]): PickerSection => [`Start a Review: ${title}`, items]),
+      ...cb.branches().map(([title, items]): PickerSection => [`New Review: ${title}`, items]),
     ],
     (b) => {
       if (b === current) return;
@@ -223,11 +223,12 @@ export async function openReview(branch: string, cb: ReviewCallbacks, path?: str
     const s = detail.summary;
     info.textContent = ` ${s.commits} commit(s) · ${s.files} file(s) · ${s.viewed}/${s.files} viewed · ${s.comments} note(s)`;
     const parts: (Node | string)[] = [];
-    if (s.merged) parts.push(h("span", { class: "review-ok" }, `✓ ${s.base} has all the commits of ${s.branch}.`));
-    else if (!s.exists) parts.push(h("span", { class: "danger-text" }, `${s.branch} or ${s.base} does not exist any more.`));
-    else if (s.conflicts.length) parts.push(h("span", { class: "danger-text" }, icon("warning"), ` ${s.conflicts.length} file(s) conflict with ${s.base}: ${s.conflicts.join(", ")}`));
-    else parts.push(h("span", { class: "review-ok" }, `✓ No conflicts with ${s.base}.`));
-    if (s.behind) parts.push(h("span", { class: "muted-inline" }, ` ${s.base} has ${s.behind} commit(s) that ${s.branch} does not have.`));
+    if (s.merged) parts.push(h("span", { class: "review-ok" }, "✓ Merged", infoTip(`✓ ${s.base} has all the commits of ${s.branch}.`)));
+    else if (!s.exists) parts.push(h("span", { class: "danger-text" }, "Branch missing", infoTip(`${s.branch} or ${s.base} does not exist any more.`)));
+    else if (s.conflicts.length)
+      parts.push(h("span", { class: "danger-text" }, icon("warning"), ` ${s.conflicts.length} conflict${s.conflicts.length === 1 ? "" : "s"}`, infoTip(`${s.conflicts.length} file(s) conflict with ${s.base}: ${s.conflicts.join(", ")}`)));
+    else parts.push(h("span", { class: "review-ok" }, "✓ No conflicts"));
+    if (s.behind) parts.push(h("span", { class: "muted-inline" }, ` ${s.behind} behind`, infoTip(`${s.base} has ${s.behind} commit(s) that ${s.branch} does not have.`)));
     status.replaceChildren(...parts);
     finishBtn.disabled = !s.exists || s.merged || s.baseIsRemote;
     finishBtn.title = s.baseIsRemote ? `${s.base} is a remote branch. Merge needs a local base` : "";
@@ -283,8 +284,8 @@ export async function openReview(branch: string, cb: ReviewCallbacks, path?: str
       row.addEventListener("contextmenu", (e) => {
         e.preventDefault();
         showMenu(e.clientX, e.clientY, [
-          { label: "Interactively Rebase from Here…", action: () => cb.rebase(current, c.oid) },
-          { label: "Show in the Log", action: () => { close(); cb.showInLog(c.oid); } },
+          { label: "Interactive Rebase…", action: () => cb.rebase(current, c.oid) },
+          { label: "Show in Log", action: () => { close(); cb.showInLog(c.oid); } },
         ]);
       });
       return row;
@@ -395,7 +396,7 @@ export async function openReview(branch: string, cb: ReviewCallbacks, path?: str
       copy: (n: { line: number; endLine: number; text: string }) => void copyText(formatNote(f.path, n)),
       reveal: (line: number) => d.revealLine(line),
     };
-    notes.set(f.path, list, handlers, scope === "all" ? `Notes in ${f.path}` : `Notes in ${f.path} of ${scope.slice(0, 8)}`);
+    notes.set(f.path, list, handlers, `Notes: ${f.path}`);
     // A note on a line: only on a file that the branch has. A deleted file takes notes on the whole file.
     d.setNotes(list, f.status === "D" ? null : handlers);
   };
@@ -481,7 +482,7 @@ export async function openReview(branch: string, cb: ReviewCallbacks, path?: str
       renderNotes();
     } else if (rows.length) await select(0);
     else {
-      d.message(detail.summary.exists ? "The branch has no changes from the merge base." : "");
+      d.message(detail.summary.exists ? "No changes" : "", "", detail.summary.exists ? "The branch has no changes from the merge base." : undefined);
       renderNotes();
     }
   };

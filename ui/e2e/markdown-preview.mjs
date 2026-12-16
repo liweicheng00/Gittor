@@ -100,7 +100,7 @@ check("the old paragraph is marked as removed", ((await text(`${preview} .md-col
 
 // The content: images, scripts, code, task lists.
 await within("an image of the repository loads as data", async () => (await count(`${preview} .md-col:last-child img[src^="data:image/png"]`)) === 1);
-check("a network image is blocked", ((await page.textContent(`${preview} .md-col:last-child`)) ?? "").includes("Image from example.com is blocked"));
+check("a network image is blocked", ((await page.textContent(`${preview} .md-col:last-child`)) ?? "").includes("Image blocked"));
 check("no image loads from the network", (await count(`${preview} img[src^="http"]`)) === 0);
 check("scripts and event attributes are removed", (await count(`${preview} script, ${preview} [onerror]`)) === 0 && (await page.evaluate(() => window.__hacked)) === undefined);
 await within("the code block has the colors of Monaco", async () => (await count(`${preview} .md-col:last-child pre code[data-lang="rust"] span[class^="mtk"]`)) > 0);
@@ -109,7 +109,7 @@ await within("a Mermaid flowchart shows as an SVG image", async () => (await cou
 check("the diagram has the new label", decodeURIComponent((await page.getAttribute(`${preview} .md-col:last-child .md-mermaid img`, "src")) ?? "").includes("Ship it"));
 check("the changed diagram is marked as changed", (await count(`${preview} .md-col:last-child .md-mermaid.md-changed`)) === 1);
 await within("a gantt chart keeps its code with a note", async () =>
-  ((await page.textContent(`${preview} .md-col:last-child`)) ?? "").includes("This Mermaid diagram is not shown") && (await count(`${preview} .md-col:last-child .md-mermaid pre`)) === 1);
+  ((await page.textContent(`${preview} .md-col:last-child`)) ?? "").includes("Diagram not shown") && (await count(`${preview} .md-col:last-child .md-mermaid pre`)) === 1);
 check("the task list has two check boxes, one checked", (await count(`${preview} .md-col:last-child li.task-item input[disabled]`)) === 2 && (await count(`${preview} .md-col:last-child li.task-item input:checked`)) === 1);
 await shot("md1-side-by-side");
 await page.evaluate(() => document.querySelector(".diff .md-col:last-child .md-mermaid")?.scrollIntoView({ block: "start" }));

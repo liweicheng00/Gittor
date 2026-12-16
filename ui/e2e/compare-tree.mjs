@@ -63,7 +63,7 @@ await shot("ct1-unversioned-dragged");
 const openCompare = async () => {
   await page.click(".lp-tab[aria-label^='Branches']");
   await page.click(".group-header:has-text('Local') ~ .branch:has-text('nested') >> nth=0", { button: "right" });
-  await page.click(".menu-item:has-text('Compare Branches: main and nested')");
+  await page.click(".menu-item:has-text('Compare Branches…')");
   await page.waitForSelector(".compare-file");
 };
 const rows = () => page.$$eval(".compare-files .history-row", (els) => els.map((e) => e.textContent.replace(/\s+/g, " ").trim()));

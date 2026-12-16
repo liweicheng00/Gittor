@@ -533,7 +533,7 @@ export async function jumpToOid(oid: string, select: boolean, unlessChosen = fal
   const f = await api.find(oid);
   if (unlessChosen && chosen()) return false;
   if (f.row === null) {
-    if (f.oid) statusActivity.textContent = `Commit ${f.oid.slice(0, 8)} is hidden by the current filter.`;
+    if (f.oid) statusActivity.textContent = `${f.oid.slice(0, 8)} filtered out`;
     return false;
   }
   if (f.rowCount !== null && app.view) {

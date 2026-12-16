@@ -9,7 +9,7 @@ import "monaco-editor/esm/vs/basic-languages/monaco.contribution";
 import EditorWorker from "monaco-editor/esm/vs/editor/editor.worker?worker";
 import { api, type Blame, type Change, type FileContent, type MermaidSvg, type RevSpec } from "./api";
 import { statusName } from "./changes-panel";
-import { copyText, h, icon } from "./dom";
+import { copyText, h, icon, infoTip } from "./dom";
 import { markBlocks, removedAnchors } from "./markdown-model";
 import { blocksOf, renderMarkdown, updateDoc } from "./markdown-preview";
 import { NoteLayer, type NoteHandlers, type NoteItem } from "./note-layer";
@@ -236,7 +236,7 @@ export class DiffView {
     modified.onContextMenu((e) => (this.menuAt = { x: e.event.posx, y: e.event.posy }));
     modified.addAction({
       id: "gittor.moveChange",
-      label: "Move Change to Another Changelist…",
+      label: "Move to Changelist…",
       precondition: "gittorCanMoveChange",
       contextMenuGroupId: "0_changelist",
       run: (ed) => {
@@ -261,7 +261,7 @@ export class DiffView {
         if (c) this.revertChange(c);
       },
     });
-    this.message("Select a file to see the diff.");
+    this.message("Select a file");
   }
 
   /**
@@ -426,7 +426,7 @@ export class DiffView {
     this.renderHunks();
   }
 
-  /** Local changes: allows "Move Change to Another Changelist". Null turns it off. */
+  /** Local changes: allows "Move to Changelist". Null turns it off. */
   setMoveChange(fn: ((line: number, at: { x: number; y: number }) => void) | null) {
     this.onMoveChange = fn;
     this.moveKey.set(!!fn);
@@ -671,7 +671,8 @@ export class DiffView {
     if (this.sides.textContent !== text) this.sides.textContent = text;
   }
 
-  message(text: string, title = "") {
+  /** `info` is an explanation in the tooltip of an info icon after the text. */
+  message(text: string, title = "", info?: string) {
     this.shownKey = "";
     this.clearBlame();
     this.noteLayer.clear();
@@ -682,7 +683,7 @@ export class DiffView {
     this.title.textContent = title;
     delete this.title.dataset.key;
     this.stats.textContent = "";
-    this.notice.textContent = text;
+    this.notice.replaceChildren(text, info ? infoTip(info) : "");
     this.notice.hidden = false;
     this.setModels("", "", undefined);
     this.markdown = null;
@@ -732,8 +733,8 @@ export class DiffView {
     // The numbers of the same file stay until the new diff is ready.
     if (!same) this.stats.textContent = "";
     const tooBig = (f: FileContent) => !f.binary && !f.missing && f.text === null && f.size > 0;
-    if (left.binary || right.binary) return this.showNotice("Binary file. The contents cannot be compared as text.");
-    if (tooBig(left) || tooBig(right)) return this.showNotice("The file is larger than 5 MB. The diff is not shown.");
+    if (left.binary || right.binary) return this.showNotice("Binary file", "The contents cannot be compared as text.");
+    if (tooBig(left) || tooBig(right)) return this.showNotice("File too large", "The file is larger than 5 MB. The diff is not shown.");
     this.notice.hidden = true;
     const lang = languageFor(change.path);
     const kind = view ? "view" : left.missing === right.missing ? "diff" : right.missing ? "deleted" : "added";
@@ -888,8 +889,8 @@ export class DiffView {
     );
   }
 
-  private showNotice(text: string) {
-    this.notice.textContent = text;
+  private showNotice(text: string, info: string) {
+    this.notice.replaceChildren(text, infoTip(info));
     this.notice.hidden = false;
     this.setModels("", "", undefined);
     this.markdown = null;

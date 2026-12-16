@@ -1,7 +1,7 @@
 // A banner above the log while a merge, rebase, cherry-pick or revert waits for conflict resolution.
 
 import type { RepoState } from "./api";
-import { h } from "./dom";
+import { h, infoTip } from "./dom";
 
 export class OpBanner {
   readonly el: HTMLElement;
@@ -55,17 +55,23 @@ export class OpBanner {
         "div",
         { class: "op-row" },
         h("b", {}, name ? `${name} in progress` : "Unresolved conflicts"),
-        h(
-          "span",
-          { class: "muted-inline" },
-          !name
-            ? `${state.conflicts.length} file(s) have conflicts. Resolve them in the merge window, or fix them in your editor and mark them resolved.`
+        // A short state on the screen; the full help is in the info icon.
+        ...(() => {
+          const [text, info] = !name
+            ? [
+                `${state.conflicts.length} conflicts`,
+                `${state.conflicts.length} file(s) have conflicts. Resolve them in the merge window, or fix them in your editor and mark them resolved.`,
+              ]
             : state.editing && !state.conflicts.length
-              ? `Stopped at ${state.editing.slice(0, 8)} for editing. Change the files, amend the commit in the Changes tab, then continue.`
+              ? [
+                  `Editing ${state.editing.slice(0, 8)}`,
+                  `Stopped at ${state.editing.slice(0, 8)} for editing. Change the files, amend the commit in the Changes tab, then continue.`,
+                ]
               : state.conflicts.length
-              ? `${state.conflicts.length} file(s) have conflicts. Resolve them in the merge window, then continue.`
-              : "No conflicts are left. Continue to finish.",
-        ),
+                ? [`${state.conflicts.length} conflicts`, `${state.conflicts.length} file(s) have conflicts. Resolve them in the merge window, then continue.`]
+                : ["Ready to continue", "No conflicts are left. Continue to finish."];
+          return [h("span", { class: "muted-inline" }, text), infoTip(info)];
+        })(),
         h("span", { class: "spacer" }),
         state.conflicts.length ? resolveAll : "",
         resolve,

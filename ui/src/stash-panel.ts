@@ -2,7 +2,7 @@
 
 import { copySource } from "./copy";
 import type { Stash } from "./api";
-import { formatDate, h, icon } from "./dom";
+import { formatDate, h, icon, infoTip } from "./dom";
 
 export class StashPanel {
   readonly el: HTMLElement;
@@ -66,7 +66,7 @@ export class StashPanel {
 
   private render() {
     if (!this.stashes.length) {
-      this.list.replaceChildren(h("div", { class: "muted commit-empty" }, "There are no stashes. Stash local changes from here or from the Changes tab."));
+      this.list.replaceChildren(h("div", { class: "muted commit-empty" }, "No stashes", infoTip("There are no stashes. Stash local changes from here or from the Changes tab.")));
       return;
     }
     this.list.replaceChildren(

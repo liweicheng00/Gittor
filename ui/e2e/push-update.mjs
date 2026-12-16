@@ -92,7 +92,7 @@ await shot("p5-rejected");
 await page.click(".toast-action:has-text('Update')");
 // The branch and the remote branch both have new commits: the dialog says why, and asks.
 await page.waitForSelector(".dialog .update-why");
-check("the dialog says that a fast-forward is not possible", ((await page.textContent(".dialog .update-why")) ?? "").includes("cannot fast-forward"));
+check("the dialog says that a fast-forward is not possible", ((await page.getAttribute(".dialog .update-why .info-tip", "title")) ?? "").includes("cannot fast-forward"));
 check("no error toast before the dialog", !(await toastText()).includes("cannot fast-forward"));
 await shot("p6-update-dialog");
 await page.check("input[value=merge]");

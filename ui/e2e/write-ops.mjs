@@ -79,7 +79,7 @@ await clearToasts();
 
 // interactive rebase dialog
 await page.click(".log-row:has-text('Add a CLI entry point')", { button: "right" });
-await page.click(".menu-item:has-text('Interactively Rebase from Here')");
+await page.click(".menu-item:has-text('Interactive Rebase')");
 await page.click(".dialog-buttons button:has-text('Continue')").catch(() => {});
 await page.waitForSelector(".rebase-list");
 await page.selectOption(".rebase-row >> nth=1 >> .rebase-action", "squash");
@@ -88,7 +88,7 @@ await page.click(".dialog-buttons button:has-text('Cancel')");
 
 // reset dialog
 await page.click(".log-row:has-text('Add a CLI entry point')", { button: "right" });
-await page.click(".menu-item:has-text('Reset feature/cli to Here')");
+await page.click(".menu-item:has-text('Reset to Here')");
 await page.waitForSelector(".dialog-radios");
 await shot("v7-reset-dialog");
 await page.click(".dialog-buttons button:has-text('Cancel')");
@@ -150,7 +150,7 @@ await page.click(".log-row:has-text('Rename math')");
 await page.waitForTimeout(1500);
 await shot("v12-dark");
 await page.click(".log-row:has-text('Rename math')", { button: "right" });
-await page.click(".menu-item:has-text('Reset main to Here')");
+await page.click(".menu-item:has-text('Reset to Here')");
 await shot("v13-dark-dialog");
 await page.click(".dialog-buttons button:has-text('Cancel')");
 console.log("errors:", JSON.stringify(errors));

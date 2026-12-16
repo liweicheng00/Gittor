@@ -15,9 +15,9 @@ export function clearCompare() {
   app.request++;
   app.changeList = [];
   changes.setTitle("Changes");
-  changes.setMessage("Select a commit to see its changes.");
+  changes.setMessage("Select a commit");
   details.clear();
-  diff.message("Select a commit to see its changes.");
+  diff.message("Select a commit");
 }
 
 export function short(oid: string) {
@@ -41,7 +41,7 @@ export async function compare(l: RevSpec, r: RevSpec, title: string, leftLabel: 
     const want = app.pendingPath ? app.changeList.findIndex((c) => c.path === app.pendingPath) : -1;
     app.pendingPath = null;
     if (app.changeList.length) void openFile(want >= 0 ? want : changes.firstInOrder());
-    else diff.message("There are no changes.");
+    else diff.message("No changes");
   } catch (e) {
     if (req === app.request) {
       changes.setMessage(String(e));

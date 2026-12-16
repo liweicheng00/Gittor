@@ -1,5 +1,5 @@
 // UI scenario for Interactive Rebase from the Review window: the Rebase… button for all commits of the
-// review, and "Interactively Rebase from Here…" in the menu of one commit. A branch that is not checked
+// review, and "Interactive Rebase…" in the menu of one commit. A branch that is not checked
 // out is checked out first, after a question.
 // Start the dev server first (see README). Build a fresh repository with make-demo-repo.sh, then:
 // node e2e/review-rebase.mjs <repo> <screenshot-dir>.
@@ -39,7 +39,7 @@ await page.waitForSelector(".review-window .review-commit");
 
 // Rebase… asks to check out the branch, then opens the editor with all commits of the review.
 await page.click(".review-window .review-rebase");
-await page.waitForSelector(".dialog:has-text('must be checked out')");
+await page.waitForSelector(".dialog:has-text('Checkout feature/cli?')");
 await page.click(".dialog-buttons button:has-text('Checkout')");
 await page.waitForSelector(".rebase-dialog .rebase-row", { timeout: 15000 });
 check("the branch is checked out", git("rev-parse", "--abbrev-ref", "HEAD") === "feature/cli");
@@ -52,7 +52,7 @@ await page.waitForSelector(".rebase-dialog", { state: "detached" });
 // The menu of a commit: the editor starts at that commit.
 await page.click(".review-window .review-commit:has-text('Print arguments')", { button: "right" });
 await page.waitForTimeout(400);
-await page.click(".menu-item:has-text('Interactively Rebase from Here')");
+await page.click(".menu-item:has-text('Interactive Rebase')");
 await page.waitForSelector(".rebase-dialog .rebase-row");
 await within("the editor starts at the commit of the menu", async () => JSON.stringify(await rebaseRows()) === JSON.stringify(["Print arguments one per line"]));
 await page.click(".rebase-dialog button:has-text('Cancel')");

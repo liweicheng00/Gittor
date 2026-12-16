@@ -73,7 +73,7 @@ await page.waitForSelector(".settings-update");
 await within(page, "Settings shows the version", async () => ((await page.textContent(".settings-update-version")) ?? "").startsWith("Version "));
 check("the automatic check is on by default", await page.isChecked(".settings-update input[type=checkbox]"));
 await page.click(".settings-update-check");
-await within(page, "Check Now says that the update is ready", async () => ((await page.textContent(".settings-update .settings-hint")) ?? "").includes("ready"));
+await within(page, "Check Now says that the update is ready", async () => ((await page.textContent(".settings-update .settings-hint")) ?? "").includes("Restart to update"));
 await shot(page, "up3-settings");
 
 // A build without updates (a local build): no notification, and Check Now is off.
