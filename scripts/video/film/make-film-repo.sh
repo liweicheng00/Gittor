@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Builds the repository for the brand film in <dir>: a small web app, "atlas", with many branches and
 # merges, so the log shows a rich graph. The dates are in the last 14 days, so no branch is stale.
-# Usage: scripts/video/film/make-film-repo.sh <dir>
+# With "worktrees", each task of the coding agent has its own worktree next to <dir>.
+# Usage: scripts/video/film/make-film-repo.sh <dir> [worktrees]
 set -euo pipefail
 dir=${1:?usage: make-film-repo.sh <dir>}
 rm -rf "$dir"
@@ -138,4 +139,16 @@ git checkout -q main
 echo 'export const LOCALE = "en";' >> src/theme.ts
 c "$LIN" "Read the language of the browser"
 git checkout -q feature/routes
+
+if [ "${2:-}" = worktrees ]; then
+  # wt <folder> <branch> <file> <line> <message>: a new branch of the agent in its own worktree.
+  wt() {
+    git worktree add -q -b "$2" "../$1" main
+    (cd "../$1" && echo "$4" > "src/$3" && c "$BOT" "$5")
+  }
+  git worktree add -q ../atlas-coords agent/parse-coordinates
+  wt atlas-offline agent/offline-sync sync.ts 'export const RETRY = 30;' "Sync the cache when the network is back"
+  wt atlas-qr agent/share-qr qr.ts 'export const SIZE = 240;' "Draw a QR code of a link"
+  wt atlas-zoom agent/smooth-zoom wheel.ts 'export const STEP = 0.25;' "Zoom with the wheel in small steps"
+fi
 echo "$dir"

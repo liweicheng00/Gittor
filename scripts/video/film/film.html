@@ -25,10 +25,12 @@
   .head { left: 110px; top: 410px; font-size: 108px; }
   .kicker { position: absolute; left: 116px; top: 356px; font: 600 24px/1 "Inter", sans-serif; letter-spacing: 0.28em; color: var(--b); opacity: 0; }
   .rule { position: absolute; left: 116px; top: 660px; height: 4px; width: 0; border-radius: 2px; background: linear-gradient(90deg, var(--a), var(--c), var(--d)); box-shadow: 0 0 18px var(--b); }
-  /* The second card has three lines, so its block starts higher. */
+  /* The card of the review has three lines, so its block starts higher. */
   #c2 .head { top: 356px; }
   #c2 .kicker { top: 302px; }
   #c2 .rule { top: 712px; }
+  .cursor { position: absolute; width: 64px; height: 64px; opacity: 0; filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.7)); }
+  .tap { position: absolute; border-radius: 50%; border: 3px solid var(--a); box-shadow: 0 0 18px var(--b); opacity: 0; }
   #t1, #t2 { left: 130px; top: 380px; font-size: 104px; }
   #t3 { left: 0; right: 0; top: 400px; text-align: center; font-size: 168px; }
   #t5 { left: 0; right: 0; top: 150px; text-align: center; font-size: 132px; }
@@ -61,10 +63,13 @@
   <div class="text" id="t3"></div>
 </div>
 <div class="layer card" id="c1"><div class="tilt"><div class="win a"></div><div class="ring"></div></div><div class="scrim"></div><div class="kicker">01</div><div class="text head"></div><div class="rule"></div></div>
-<div class="layer card" id="c2"><div class="tilt"><div class="win a"></div><div class="ring"></div></div><div class="scrim"></div><div class="kicker">02</div><div class="text head"></div><div class="rule"></div></div>
-<div class="layer card" id="c3"><div class="tilt"><div class="win a"></div><div class="win b"></div><div class="ring"></div></div><div class="scrim"></div><div class="kicker">03</div><div class="text head"></div><div class="rule"></div></div>
-<div class="layer card" id="c4"><div class="tilt"><div class="win a"></div><div class="ring"></div></div><div class="scrim"></div><div class="kicker">04</div><div class="text head"></div><div class="rule"></div></div>
-<div class="layer" id="fan"><div class="mini"></div><div class="mini"></div><div class="mini"></div><div class="mini"></div></div>
+<div class="layer card" id="cw"><div class="tilt"><div class="win a"></div><div class="win b"></div><div class="ring"></div><div class="tap"></div><div class="tap"></div>
+  <svg class="cursor" viewBox="0 0 24 24"><path d="M5 2.5v17l4.6-4.3 3 6.6 2.9-1.3-3-6.5h6.3z" fill="#fff" stroke="#1c1214" stroke-width="1.4" stroke-linejoin="round"/></svg>
+</div><div class="scrim"></div><div class="kicker">02</div><div class="text head"></div><div class="rule"></div></div>
+<div class="layer card" id="c2"><div class="tilt"><div class="win a"></div><div class="ring"></div></div><div class="scrim"></div><div class="kicker">03</div><div class="text head"></div><div class="rule"></div></div>
+<div class="layer card" id="c3"><div class="tilt"><div class="win a"></div><div class="win b"></div><div class="ring"></div></div><div class="scrim"></div><div class="kicker">04</div><div class="text head"></div><div class="rule"></div></div>
+<div class="layer card" id="c4"><div class="tilt"><div class="win a"></div><div class="ring"></div></div><div class="scrim"></div><div class="kicker">05</div><div class="text head"></div><div class="rule"></div></div>
+<div class="layer" id="fan"><div class="mini"></div><div class="mini"></div><div class="mini"></div><div class="mini"></div><div class="mini"></div></div>
 <div class="layer" id="outro"><div class="text" id="t5"></div></div>
 <div class="layer" id="logo"><div id="burst"></div><img id="icon"><div class="text" id="name"></div><div id="tag">The git client for the age of agents</div><div id="url">Download for macOS&nbsp;&nbsp;·&nbsp;&nbsp;liweicheng00.github.io/Gittor</div></div>
 <div id="wipe"></div>
@@ -73,11 +78,11 @@
 <div class="layer" id="black"></div>
 
 <script>
-  // ---- The plan of the film, in seconds. A bar of the music is 3 s (80 beats in a minute); each part
+  // ---- The plan of the film, in seconds. A bar of the music is 2 s (120 beats in a minute); each part
   // starts on a bar or on its middle.
-  const CUT = { grow: 0, rush: 6, pivot: 12, see: 15, review: 19.5, rewrite: 24, safe: 27, undo: 30, yours: 33, logo: 36, end: 42 };
+  const CUT = { grow: 0, rush: 6, pivot: 12, see: 16, trees: 20, tree: 24, review: 26, rewrite: 30, safe: 33, undo: 36, yours: 40, logo: 44, end: 50 };
   const FILM = window.FILM ?? { dir: "shots", icon: "icon.png", focus: {} };
-  const F = Object.assign({ log: { x: 284, y: 225, w: 792, h: 22 }, review: { x: 1097, y: 166, w: 300, h: 68 }, rebase: { x: 340, y: 162, w: 760, h: 284 }, safe: { x: 964, y: 810, w: 460, h: 54 }, undo: { x: 1156, y: 822, w: 268, h: 42 } }, FILM.focus);
+  const F = Object.assign({ log: { x: 284, y: 225, w: 792, h: 22 }, review: { x: 1097, y: 166, w: 300, h: 68 }, rebase: { x: 340, y: 162, w: 760, h: 284 }, safe: { x: 964, y: 810, w: 460, h: 54 }, undo: { x: 1156, y: 822, w: 268, h: 42 }, treesRow: { x: 0, y: 144, w: 279, h: 20 }, treeTab: { x: 84, y: 36, w: 146, h: 29 } }, FILM.focus);
   const mid = (f) => ({ x: f.x + f.w / 2, y: f.y + f.h / 2 });
 
   // ---- Small tools.
@@ -116,6 +121,7 @@
     t2: words($("#t2"), ["Now they come", "*faster than", "you can read."]),
     t3: words($("#t3"), ["Take the", "*history *back."]),
     c1: words($("#c1 .head"), ["*See", "it all."]),
+    cw: words($("#cw .head"), ["*Jump between", "worktrees."]),
     c2: words($("#c2 .head"), ["*Review", "what really", "matters."]),
     c3: words($("#c3 .head"), ["*Rewrite", "without fear."]),
     c4: words($("#c4 .head"), ["*Undo", "anything."]),
@@ -124,11 +130,13 @@
   };
   const shot = (name) => `url("${FILM.dir}/${name}.png")`;
   $("#c1 .win").style.backgroundImage = shot("log");
+  $("#cw .win.a").style.backgroundImage = shot("trees");
+  $("#cw .win.b").style.backgroundImage = shot("tree");
   $("#c2 .win").style.backgroundImage = shot("review");
   $("#c3 .win.a").style.backgroundImage = shot("rebase");
   $("#c3 .win.b").style.backgroundImage = shot("safe");
   $("#c4 .win").style.backgroundImage = shot("undo");
-  [...document.querySelectorAll("#fan .mini")].forEach((m, i) => (m.style.backgroundImage = shot(["log", "review", "rebase", "undo"][i])));
+  [...document.querySelectorAll("#fan .mini")].forEach((m, i) => (m.style.backgroundImage = shot(["log", "tree", "review", "rebase", "undo"][i])));
   $("#icon").src = FILM.icon;
 
   // ---- The background: four lights that drift a little.
@@ -284,6 +292,16 @@
     const x = TARGET.x + (f.x - pad - cam.x) * cam.z, y = TARGET.y + (f.y - pad - cam.y) * cam.z;
     el.style.cssText += `;left:${x}px;top:${y}px;width:${(f.w + 2 * pad) * cam.z}px;height:${(f.h + 2 * pad) * cam.z}px;opacity:${show}`;
   }
+  /** The second picture of a card comes with a fast move to the side at `at`. Gives the strength of the move. */
+  function second(card, cam, at, t) {
+    const b = $(".win.b", card);
+    place(b, cam);
+    $(".win.a", card).style.opacity = t < at ? 1 : 0;
+    b.style.opacity = t < at ? 0 : 1;
+    const whip = Math.sin(Math.PI * clamp((t - (at - 0.14)) / 0.44));
+    $(".tilt", card).style.filter = whip > 0.02 ? `blur(${(whip * 16).toFixed(1)}px)` : "none";
+    return whip;
+  }
   function cardText(id, t, a, b) {
     const card = $(`#${id}`);
     type(texts[id], t, a + 0.25, b - 0.1, 0.09);
@@ -292,10 +310,12 @@
   }
 
   const cards = {
-    c1: { from: CUT.see, to: CUT.review, cam: (a) => [[a, WIDE], [a + 0.55, WIDE], [a + 1.5, { x: 520, y: 175, z: 2.25 }], [a + 2.1, { x: 520, y: 175, z: 2.3 }], [a + 4.4, { x: 520, y: 400, z: 2.4 }]] },
-    c2: { from: CUT.review, to: CUT.rewrite, cam: (a) => [[a, WIDE], [a + 0.5, WIDE], [a + 1.4, { x: 930, y: 190, z: 1.9 }], [a + 2.0, { x: 930, y: 190, z: 1.95 }], [a + 3.0, { x: mid(F.review).x - 40, y: mid(F.review).y + 20, z: 2.9 }], [a + 4.5, { x: mid(F.review).x - 40, y: mid(F.review).y + 20, z: 3.05 }]] },
+    c1: { from: CUT.see, to: CUT.trees, cam: (a) => [[a, WIDE], [a + 0.55, WIDE], [a + 1.5, { x: 520, y: 175, z: 2.25 }], [a + 2.1, { x: 520, y: 175, z: 2.3 }], [a + 4, { x: 520, y: 380, z: 2.4 }]] },
+    // The list of worktrees, then the tab of the worktree that opened.
+    cw: { from: CUT.trees, to: CUT.review, cam: (a) => [[a, WIDE], [a + 0.5, WIDE], [a + 1.4, { x: 138, y: 178, z: 2.7 }], [a + 3.9, { x: 138, y: 178, z: 2.8 }], [a + 4, { x: 150, y: 112, z: 2.55 }], [a + 6, { x: 150, y: 112, z: 2.7 }]] },
+    c2: { from: CUT.review, to: CUT.rewrite, cam: (a) => [[a, WIDE], [a + 0.45, WIDE], [a + 1.2, { x: 930, y: 190, z: 1.9 }], [a + 1.6, { x: 930, y: 190, z: 1.95 }], [a + 2.5, { x: mid(F.review).x - 40, y: mid(F.review).y + 20, z: 2.9 }], [a + 4, { x: mid(F.review).x - 40, y: mid(F.review).y + 20, z: 3.05 }]] },
     c3: { from: CUT.rewrite, to: CUT.undo, cam: (a) => [[a, WIDE], [a + 0.5, WIDE], [a + 1.4, { x: 630, y: mid(F.rebase).y - 30, z: 1.95 }], [a + 2.9, { x: 650, y: mid(F.rebase).y - 30, z: 2.05 }], [a + 3.0, { x: mid(F.safe).x - 20, y: mid(F.safe).y - 16, z: 2.3 }], [a + 6, { x: mid(F.safe).x - 20, y: mid(F.safe).y - 16, z: 2.5 }]] },
-    c4: { from: CUT.undo, to: CUT.yours, cam: (a) => [[a, WIDE], [a + 0.45, WIDE], [a + 1.3, { x: mid(F.undo).x - 20, y: mid(F.undo).y - 24, z: 3.2 }], [a + 3, { x: mid(F.undo).x - 20, y: mid(F.undo).y - 24, z: 3.5 }]] },
+    c4: { from: CUT.undo, to: CUT.yours, cam: (a) => [[a, WIDE], [a + 0.45, WIDE], [a + 1.3, { x: mid(F.undo).x - 20, y: mid(F.undo).y - 24, z: 3.2 }], [a + 4, { x: mid(F.undo).x - 20, y: mid(F.undo).y - 24, z: 3.5 }]] },
   };
 
   function seek(t) {
@@ -348,9 +368,31 @@
         const w = p(t, b - 0.28, b + 0.3, E.io) * 150 - 20;
         if (t > b - 0.3) card.style.clipPath = `polygon(${w + 14}% 0, 130% 0, 130% 100%, ${w - 14}% 100%)`;
       }
-      if (id === "c2") {
+      if (id === "cw") {
         const w = p(t, a - 0.28, a + 0.3, E.io) * 150 - 20;
         card.style.clipPath = t < a + 0.3 ? `polygon(-30% 0, ${w + 14}% 0, ${w - 14}% 100%, -30% 100%)` : "none";
+        // The mouse goes to the worktree of the agent and opens it with a double click.
+        const row = { x: F.treesRow.x + 6, y: F.treesRow.y, w: F.treesRow.w - 12, h: F.treesRow.h };
+        const go = p(t, a + 1.5, a + 2.6, E.io);
+        const at = frameOf(cam, lerp(330, row.x + 84, go), lerp(330, row.y + 11, go));
+        const mouse = $(".cursor", card);
+        mouse.style.cssText = `left:${at.x - 13}px;top:${at.y - 7}px;opacity:${p(t, a + 1.4, a + 1.7) * (t < CUT.tree - 0.1 ? 1 : 0)}`;
+        [...card.querySelectorAll(".tap")].forEach((tap, i) => {
+          const k = p(t, a + 3.05 + i * 0.24, a + 3.5 + i * 0.24), size = 26 + k * 90;
+          tap.style.cssText = `left:${at.x - size / 2}px;top:${at.y - size / 2}px;width:${size}px;height:${size}px;opacity:${k > 0 && k < 1 ? 1 - k : 0}`;
+        });
+        // The worktree opens in a new tab.
+        tz -= second(card, cam, CUT.tree, t) * 260;
+        ring($(".ring", card), cam, t < CUT.tree ? row : F.treeTab, t < CUT.tree ? p(t, a + 2.4, a + 2.7) * (1 - p(t, CUT.tree - 0.3, CUT.tree - 0.1)) : p(t, CUT.tree + 0.35, CUT.tree + 0.65) * (1 - p(t, b - 0.4, b - 0.2)), 4);
+        // It leaves to the top, and the next card pushes it.
+        const k = p(t, b - 0.26, b + 0.16, E.io);
+        card.style.transform = `translateY(${(-k * 1150).toFixed(1)}px)`;
+        card.style.filter = k > 0 && k < 1 ? `blur(${(Math.sin(Math.PI * k) * 7).toFixed(1)}px)` : "none";
+      }
+      if (id === "c2") {
+        const k0 = p(t, a - 0.26, a + 0.16, E.io);
+        card.style.transform = `translateY(${((1 - k0) * 1150).toFixed(1)}px)`;
+        card.style.filter = k0 > 0 && k0 < 1 ? `blur(${(Math.sin(Math.PI * k0) * 7).toFixed(1)}px)` : "none";
         // It turns away like a page.
         const k = p(t, b - 0.3, b, E.in);
         ry += k * 96; fade = 1 - p(t, b - 0.08, b);
@@ -358,15 +400,7 @@
       if (id === "c3") {
         const k = p(t, a, a + 0.5, E.expo);
         ry -= (1 - k) * 96; fade = p(t, a, a + 0.1);
-        // The second picture comes with a fast move to the side.
-        const s = p(t, CUT.safe - 0.14, CUT.safe + 0.3, E.expo);
-        const second = $(".win.b", card);
-        place(second, cam);
-        const whip = Math.sin(Math.PI * clamp((t - (CUT.safe - 0.14)) / 0.44));
-        win.style.opacity = t < CUT.safe ? 1 : 0;
-        second.style.opacity = t < CUT.safe ? 0 : 1;
-        tilt.style.filter = whip > 0.02 ? `blur(${(whip * 16).toFixed(1)}px)` : "none";
-        tz -= whip * 260;
+        tz -= second(card, cam, CUT.safe, t) * 260;
         // It leaves toward the viewer.
         const z = p(t, b - 0.3, b + 0.05, E.in);
         card.style.transform = `scale(${1 + z * 2.4})`;
@@ -383,22 +417,22 @@
         ring($(".ring", card), cam, { x: F.undo.x + 150, y: F.undo.y + 5, w: 62, h: 32 }, p(t, a + 1.5, a + 1.8) * pulse * (1 - p(t, b - 0.4, b - 0.2)), 6);
       }
       if (id === "c1") ring($(".ring", card), cam, { x: 340, y: 181, w: 146, h: 22 }, p(t, a + 1.7, a + 2.0) * (1 - p(t, a + 2.5, a + 2.9)), 5);
-      if (id === "c2") ring($(".ring", card), cam, F.review, p(t, a + 3.0, a + 3.3) * (1 - p(t, b - 0.5, b - 0.3)), 6);
+      if (id === "c2") ring($(".ring", card), cam, F.review, p(t, a + 2.5, a + 2.8) * (1 - p(t, b - 0.5, b - 0.3)), 6);
       tilt.style.transform = `translateZ(${tz.toFixed(1)}px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
       tilt.style.opacity = fade;
       $(".scrim", card).style.opacity = p(t, a + 0.1, a + 0.7) * (1 - p(t, b - 0.3, b));
       cardText(id, t, a, b);
     }
     // The line of light of the wipe between the first two cards.
-    const w = p(t, CUT.review - 0.28, CUT.review + 0.3, E.io);
+    const w = p(t, CUT.trees - 0.28, CUT.trees + 0.3, E.io);
     $("#wipe").style.cssText += `;left:${(w * 150 - 20) * 19.2}px;opacity:${w > 0 && w < 1 ? 1 : 0};transform:rotate(14.6deg)`;
 
-    // "Nothing leaves your machine": the four windows stand in a row, far away.
+    // "Nothing leaves your machine": the five windows stand in a row, far away.
     const fan = $("#fan"), fa = CUT.yours, fb = CUT.logo;
     fan.style.opacity = t > fa - 0.3 && t < fb + 0.2 ? 1 : 0;
     [...fan.children].forEach((m, i) => {
       const k = p(t, fa - 0.2 + i * 0.09, fa + 0.7 + i * 0.09, E.expo), out = p(t, fb - 0.45, fb, E.in);
-      const x = 90 + i * 470 - (t - fa) * 30 + (1 - k) * 700, y = 520 + (1 - k) * 80;
+      const x = 60 + i * 372 - (t - fa) * 24 + (1 - k) * 700, y = 520 + (1 - k) * 80;
       m.style.transform = `translate3d(${lerp(x, 960 - 245, out)}px, ${lerp(y, 240, out)}px, ${-out * 1800}px) rotateY(${lerp(-30, 0, out)}deg) scale(${lerp(0.42, 0.2, out)})`;
       m.style.opacity = k * 0.95 * (1 - out);
     });
@@ -419,7 +453,7 @@
 
     // The flashes on the cuts, and the black at both ends.
     let flash = 0;
-    for (const [at, gain] of [[CUT.pivot, 0.95], [CUT.see, 0.3], [CUT.rewrite, 0.22], [CUT.safe, 0.18], [CUT.undo, 0.3], [CUT.yours, 0.22], [CUT.logo, 0.6]]) {
+    for (const [at, gain] of [[CUT.pivot, 0.95], [CUT.see, 0.3], [CUT.tree, 0.18], [CUT.rewrite, 0.22], [CUT.safe, 0.18], [CUT.undo, 0.3], [CUT.yours, 0.22], [CUT.logo, 0.6]]) {
       flash = Math.max(flash, gain * (t < at ? p(t, at - 0.12, at, E.in) : 1 - p(t, at, at + 0.55)));
     }
     $("#flash").style.opacity = flash;

@@ -25,11 +25,32 @@ const menu = async (page, label) => {
   await page.click(`.menu-item:has-text("${label}")`);
 };
 
+const tree = ".worktree-panel .worktree:has(.branch-name:text-is('atlas-coords'))";
+// The Worktrees tab: the worktree of the agent is a favorite, and it is selected.
+const pickTree = async (page) => {
+  // The star shows only while the mouse is on the row.
+  await page.hover(tree);
+  await page.click(`${tree} .fav-toggle`);
+  await page.waitForSelector(`${tree}.favorite`);
+  await page.click(`${tree} .branch-name`);
+  await page.waitForTimeout(500);
+};
+
 const shots = {
   // The log with the graph, and the diff of a commit.
   async log(page) {
     await page.click(row("Round the distance of a route"));
     await page.waitForTimeout(800);
+  },
+  // The worktrees of the agent, and the worktree that a double click opens in a new tab.
+  trees: pickTree,
+  async tree(page) {
+    await pickTree(page);
+    await page.dblclick(`${tree} .branch-name`);
+    await page.waitForSelector(".tab.on:has-text('atlas-coords')");
+    await page.waitForSelector(row("Format a point as text"));
+    await page.mouse.move(700, 880);
+    await page.waitForTimeout(1000);
   },
   // The review of the branch of the agent, with a note on a line.
   async review(page) {
@@ -81,7 +102,18 @@ const shots = {
   },
 };
 
-const FOCUS = { log: ".log-row >> nth=6", review: ".review-window .note-card", rebase: ".dialog", safe: ".toast", undo: ".toast" };
+// The parts that the film moves to or marks: a name of focus.json and a selector, for each shot.
+const FOCUS = {
+  log: { log: ".log-row >> nth=6" },
+  trees: { trees: ".worktree-panel", treesRow: tree },
+  tree: { treeTab: ".tab.on", treeTabs: ".tabbar" },
+  review: { review: ".review-window .note-card" },
+  rebase: { rebase: ".dialog" },
+  safe: { safe: ".toast" },
+  undo: { undo: ".toast" },
+};
+// The shots of the Worktrees tab need the worktrees, and that tab at the left.
+const WORKTREES = ["trees", "tree"];
 const focusFile = join(out, "focus.json");
 const focus = existsSync(focusFile) ? JSON.parse(readFileSync(focusFile, "utf8")) : {};
 const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
@@ -89,12 +121,13 @@ for (const [name, run] of Object.entries(shots)) {
   if (only.length && !only.includes(name)) continue;
   // A new folder for each run: the dev server keeps the data of a repository that it had open.
   const repo = join(work, `${name}-${Date.now()}`, "atlas");
-  execFileSync(join(here, "make-film-repo.sh"), [repo], { stdio: "ignore" });
+  const trees = WORKTREES.includes(name);
+  execFileSync(join(here, "make-film-repo.sh"), trees ? [repo, "worktrees"] : [repo], { stdio: "ignore" });
   const context = await browser.newContext({ viewport: VIEW, deviceScaleFactor: 3 });
-  await context.addInitScript((r) => {
+  await context.addInitScript(([r, leftTab]) => {
     if (localStorage.getItem("gittor.settings.v1")) return;
-    localStorage.setItem("gittor.settings.v1", JSON.stringify({ theme: "ember", leftTab: "branches", recent: [r], tabs: [r], activeTab: r, autoCheckUpdates: false, keyHints: false }));
-  }, repo);
+    localStorage.setItem("gittor.settings.v1", JSON.stringify({ theme: "ember", leftTab, recent: [r], tabs: [r], activeTab: r, autoCheckUpdates: false, keyHints: false }));
+  }, [repo, trees ? "worktrees" : "branches"]);
   // The status bar shows the path of the work dir, which says nothing to a viewer.
   await context.addInitScript(() => addEventListener("DOMContentLoaded", () => {
     const style = document.createElement("style");
@@ -109,8 +142,10 @@ for (const [name, run] of Object.entries(shots)) {
   try {
     await run(page);
     // The place of the part that the film moves to, in CSS pixels.
-    const box = await page.locator(FOCUS[name]).first().boundingBox();
-    focus[name] = { x: Math.round(box.x), y: Math.round(box.y), w: Math.round(box.width), h: Math.round(box.height) };
+    for (const [part, selector] of Object.entries(FOCUS[name])) {
+      const box = await page.locator(selector).first().boundingBox();
+      focus[part] = { x: Math.round(box.x), y: Math.round(box.y), w: Math.round(box.width), h: Math.round(box.height) };
+    }
     writeFileSync(join(out, "focus.json"), JSON.stringify(focus, null, 2));
     await page.screenshot({ path: join(out, `${name}.png`) });
     console.log(`${name}.png`);

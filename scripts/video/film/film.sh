@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Makes the brand film from the start: builds the UI and the dev server, takes the pictures of the app,
 # draws the film frame by frame, and adds the music. The result is <scratch-dir>/gittor-film.mp4
-# (1920x1080, 42 s). Do not commit it: the owner keeps the videos out of the repository.
+# (1920x1080, 50 s). Do not commit it: the owner keeps the videos out of the repository.
 # Usage: scripts/video/film/film.sh <scratch-dir>
 # Set CHROMIUM to a Chromium binary when Playwright has no downloaded browser. ffmpeg and python3 with
 # numpy must be on the PATH.
