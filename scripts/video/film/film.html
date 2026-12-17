@@ -25,6 +25,10 @@
   .head { left: 110px; top: 410px; font-size: 108px; }
   .kicker { position: absolute; left: 116px; top: 356px; font: 600 24px/1 "Inter", sans-serif; letter-spacing: 0.28em; color: var(--b); opacity: 0; }
   .rule { position: absolute; left: 116px; top: 660px; height: 4px; width: 0; border-radius: 2px; background: linear-gradient(90deg, var(--a), var(--c), var(--d)); box-shadow: 0 0 18px var(--b); }
+  /* The second card has three lines, so its block starts higher. */
+  #c2 .head { top: 356px; }
+  #c2 .kicker { top: 302px; }
+  #c2 .rule { top: 712px; }
   #t1, #t2 { left: 130px; top: 380px; font-size: 104px; }
   #t3 { left: 0; right: 0; top: 400px; text-align: center; font-size: 168px; }
   #t5 { left: 0; right: 0; top: 150px; text-align: center; font-size: 132px; }
@@ -112,7 +116,7 @@
     t2: words($("#t2"), ["Now they come", "*faster than", "you can read."]),
     t3: words($("#t3"), ["Take the", "*history *back."]),
     c1: words($("#c1 .head"), ["*See", "it all."]),
-    c2: words($("#c2 .head"), ["*Review", "every line."]),
+    c2: words($("#c2 .head"), ["*Review", "what really", "matters."]),
     c3: words($("#c3 .head"), ["*Rewrite", "without fear."]),
     c4: words($("#c4 .head"), ["*Undo", "anything."]),
     t5: words($("#t5"), ["Nothing leaves", "*your *machine."]),

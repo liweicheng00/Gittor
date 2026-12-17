@@ -1,6 +1,8 @@
 // Draws the brand film frame by frame: film.html shows any moment with window.seek(seconds).
 //   node scripts/video/film/film-render.mjs <shots-dir> <out.mp4>            the film, without sound
 //   node scripts/video/film/film-render.mjs <shots-dir> <out-dir> 1.5 12 30  pictures of some moments
+//   FILM_FROM=19 FILM_TO=24.6 node ... <shots-dir> <part.mp4>                a part of the film, to put
+//                                         into the film of an earlier run (film-splice.sh)
 // <shots-dir> has the pictures and focus.json of film-shots.mjs. ffmpeg must be on the PATH.
 // Set CHROMIUM to a Chromium binary when Playwright has no downloaded browser.
 import { createRequire } from "node:module";
@@ -45,8 +47,9 @@ if (moments.length) {
   // PNG frames go to ffmpeg through a pipe, so no frame is on the disk.
   const ffmpeg = spawn("ffmpeg", ["-loglevel", "error", "-y", "-f", "image2pipe", "-framerate", String(FPS), "-c:v", "png", "-i", "-",
     "-c:v", "libx264", "-preset", "veryfast", "-crf", "8", "-pix_fmt", "yuv420p", out], { stdio: ["pipe", "inherit", "inherit"] });
-  const total = Math.round(end * FPS);
-  for (let f = 0; f < total; f++) {
+  const first = Math.round(Number(process.env.FILM_FROM ?? 0) * FPS);
+  const total = Math.round(Number(process.env.FILM_TO ?? end) * FPS);
+  for (let f = first; f < total; f++) {
     await page.evaluate((t) => window.seek(t), f / FPS);
     const png = await page.screenshot({ type: "png" });
     if (!ffmpeg.stdin.write(png)) await new Promise((r) => ffmpeg.stdin.once("drain", r));
