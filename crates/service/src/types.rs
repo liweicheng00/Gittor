@@ -121,6 +121,8 @@ pub enum ReviewEdit {
     /// Starts a review, or changes its base.
     Start { branch: String, base: String },
     Remove { branch: String },
+    /// Puts a review in the Archived group, or takes it out.
+    Archive { branch: String, archived: bool },
     /// With a commit, the files in the review of that commit.
     Viewed { branch: String, paths: Vec<String>, viewed: bool, #[serde(default)] commit: Option<String> },
     /// A note on the lines `line` to `end_line`. Without `end_line`, a note on one line.
@@ -136,6 +138,8 @@ pub enum ReviewEdit {
         commit: Option<String>,
     },
     DeleteComment { branch: String, id: String },
+    /// A new text for a note.
+    EditComment { branch: String, id: String, text: String },
     /// Marks a note as resolved, or as open again.
     ResolveComment { branch: String, id: String, resolved: bool },
 }
@@ -353,7 +357,10 @@ pub struct PushInfoArgs {
 #[ts(export)]
 pub struct OpOutcome {
     pub result: OpResult,
-    pub view: ViewResult,
+    /// The new view of the log. It is absent after an operation that changes only files.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub view: Option<ViewResult>,
     pub head: Option<String>,
     /// Submodules whose checked-out commit is not the recorded commit after an operation that moved HEAD.
     #[serde(rename = "staleSubmodules")]

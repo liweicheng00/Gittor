@@ -6,7 +6,7 @@
 // Set CHROMIUM to a Chromium binary when Playwright has no downloaded browser.
 import { chromium } from "playwright";
 import { execFileSync } from "node:child_process";
-import { appendFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, writeFileSync } from "node:fs";
 const [,, repo, outDir] = process.argv;
 const git = (...args) => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8" }).replace(/\s+$/, "");
 const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
@@ -87,7 +87,7 @@ await page.keyboard.press("Escape");
 // Commit only the Docs changelist.
 await page.click(".cl-header:has-text('Docs')", { button: "right" });
 await shot("cl3-changelist-menu");
-await page.click(".menu-item:has-text('Commit Only This Changelist')");
+await page.click(".menu-item:has-text('Commit Only This')");
 check("draft message loaded", (await page.inputValue(".commit-message")) === "Document the release");
 check("commit button names the list", (await page.textContent(".commit-button")).includes("Docs"));
 await shot("cl4-ready");
@@ -126,20 +126,21 @@ await within("the new change is in Changes", async () => {
 // A file in .ignore cannot be checked, and no commit takes it.
 await page.dragAndDrop(".cl-file:has-text('parser.rs')", ".cl-header:has-text('.ignore')");
 await within("parser.rs is in .ignore", async () => /\.ignore ?1 file ?parser\.rs/.test(await tree()));
-// A mouse drag over the rows selects no text.
+// A mouse drag of a changelist onto its own rows selects no text, and moves nothing.
 const first = await page.locator(".cl-header:has-text('.ignore') .cl-name").boundingBox();
-const last = await page.locator(".cl-header:has-text('Docs') .cl-name").boundingBox();
+const last = await page.locator(".cl-file:has-text('parser.rs')").boundingBox();
 await page.mouse.move(first.x + 2, first.y + first.height / 2);
 await page.mouse.down();
-await page.mouse.move(last.x + last.width, last.y + last.height / 2, { steps: 10 });
+await page.mouse.move(last.x + last.width / 2, last.y + last.height / 2, { steps: 10 });
 await page.mouse.up();
 check("a drag over the changelists selects no text", (await page.evaluate(() => window.getSelection().toString())) === "");
+check("a changelist dropped on itself keeps its files", /\.ignore ?1 file ?parser\.rs/.test(await tree()));
 check("the box of parser.rs is off", await page.isDisabled(".cl-file:has-text('parser.rs') .cl-check"));
 check("the box of .ignore is off", await page.isDisabled(".cl-header:has-text('.ignore') .cl-check"));
 await page.click(".cl-header:has-text('.ignore')", { button: "right" });
 await page.waitForTimeout(400);
 check("the menu cannot remove .ignore", await page.isDisabled(".menu-item:has-text('Remove Changelist')"));
-check("the menu cannot commit .ignore", await page.isDisabled(".menu-item:has-text('Commit Only This Changelist')"));
+check("the menu cannot commit .ignore", await page.isDisabled(".menu-item:has-text('Commit Only This')"));
 await page.keyboard.press("Escape");
 await shot("cl9-ignore");
 
@@ -191,6 +192,43 @@ check("the compare window of .ignore lists its files only", JSON.stringify(ignor
 check("the compare window names .ignore", ((await page.textContent(".compare-files-title")) ?? "").includes("2 files in .ignore"));
 await shot("cl8b-compare-ignore");
 await page.keyboard.press("Escape");
+
+// A drag of a changelist header moves all its files to another changelist. The drop can be on any row
+// of that changelist, not only on its header.
+const filesOf = (name) => page.evaluate((name) => {
+  const head = [...document.querySelectorAll(".cl-header")].find((h) => h.querySelector(".cl-name")?.textContent === name);
+  const out = [];
+  for (let n = head?.nextElementSibling; n && !n.classList.contains("cl-header"); n = n.nextElementSibling) {
+    const p = n.querySelector(".path")?.textContent;
+    if (p) out.push(p);
+  }
+  return out;
+}, name);
+appendFileSync(`${repo}/arith.rs`, "// one more change\n");
+// The count of a changelist, from its header: the Changes header can be closed here.
+const countOf = (name) => page.evaluate((name) => {
+  const head = [...document.querySelectorAll(".cl-header")].find((h) => h.querySelector(".cl-name")?.textContent === name);
+  return parseInt(head?.querySelector(".cl-count")?.textContent ?? "0", 10);
+}, name);
+await within("the new change of arith.rs is in Changes", async () => (await countOf("Changes")) === 1);
+const ignoredBefore = await countOf(".ignore");
+await page.dragAndDrop(".cl-header[data-list]:has(.cl-name:text-is('Changes'))", ".cl-file:has(.path:text-is('parser.rs'))");
+await within("the files of Changes are in .ignore now", async () => (await countOf("Changes")) === 0 && (await countOf(".ignore")) === ignoredBefore + 1 && (await filesOf(".ignore")).includes("arith.rs"));
+check("git did not change the files", git("status", "--porcelain").includes(" M arith.rs"));
+await shot("cl10-drag-changelist");
+
+// Remove from Git, Keep Files in the menu of .ignore: `git rm --cached` of its tracked files.
+await page.click(".cl-header:has-text('.ignore')", { button: "right" });
+await page.waitForTimeout(400);
+await page.click(".menu-item:has-text('Untrack Files')");
+await page.click(".dialog-buttons button:has-text('Remove from Git')");
+await within("git removes the tracked files of .ignore from the index", async () => {
+  const st = git("status", "--porcelain").split("\n");
+  return st.includes("D  parser.rs") && st.includes("?? parser.rs") && st.includes("D  arith.rs") && st.includes("?? arith.rs");
+});
+check("the files stay on disk", existsSync(`${repo}/parser.rs`) && existsSync(`${repo}/arith.rs`));
+await within("the files stay in .ignore", async () => (await filesOf(".ignore")).includes("parser.rs") && (await countOf("Changes")) === 0);
+await shot("cl11-untrack");
 
 console.log("errors:", JSON.stringify(errors));
 await browser.close();

@@ -50,7 +50,7 @@ await page.waitForSelector(".worktree-panel .worktree");
 await openDialog("files");
 const files = await dialogText();
 check("the dialog lists the files that git counts", files.includes("?? .DS_Store") && files.includes("?? .idea/"));
-check("it says why an editor can hide them", files.includes("no .gitignore covers"));
+check("it says why an editor can hide them", ((await page.getAttribute(".dialog-title .info-tip", "title")) ?? "").includes("no .gitignore covers"));
 check("the button is Remove Anyway", (await page.textContent(".dialog-buttons button.danger")) === "Remove Anyway");
 await shot("wr1-files");
 await page.click(".dialog-buttons button:has-text('Remove Anyway')");
@@ -58,7 +58,7 @@ await within("the worktree with files is removed", async () => !existsSync(wt("f
 
 // A lock: the dialog names the reason, and Unlock and Remove removes the worktree.
 await openDialog("locked");
-check("the dialog names the lock and its reason", (await dialogText()).includes("locked: on a USB disk"));
+check("the dialog names the lock and its reason", (await dialogText()).includes("Locked: on a USB disk"));
 await page.click(".dialog-buttons button:has-text('Unlock and Remove')");
 await within("the locked worktree is removed", async () => !existsSync(wt("locked")));
 

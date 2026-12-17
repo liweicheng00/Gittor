@@ -43,8 +43,8 @@ export async function stashChanges(paths: string[], hasUntracked: boolean, sugge
   const r = await formDialog(all ? "Stash Local Changes" : `Stash ${paths.length} File(s)`, [
     { key: "message", label: "Message", value: suggested },
     { key: "untracked", label: "Include unversioned files", type: "checkbox", value: hasUntracked },
-    ...(all ? [{ key: "keepIndex", label: "Keep the staged changes in the working tree", type: "checkbox" as const, value: false }] : []),
-  ], "Stash", "The stashed changes are removed from the working tree. Apply or pop the stash later from the Stash tab.");
+    ...(all ? [{ key: "keepIndex", label: "Keep staged", type: "checkbox" as const, value: false }] : []),
+  ], "Stash", "The stashed changes are removed from the working tree. Apply or pop the stash later from the Stash tab." + (all ? "\nKeep staged: keep the staged changes in the working tree." : ""));
   if (!r) return;
   await runOp(
     { op: "stashPush", message: String(r.message), paths, includeUntracked: !!r.untracked, keepIndex: !!r.keepIndex },
@@ -63,12 +63,12 @@ stashPanel.onMenu = (s, e) =>
   showMenu(e.clientX, e.clientY, [
     { label: "Apply", action: () => void applyStash(s, false) },
     { label: "Pop", action: () => void applyStash(s, true) },
-    { label: "Apply with the Staged State", action: () => void applyStash(s, false, true) },
+    { label: "Apply (Keep Staged)", action: () => void applyStash(s, false, true) },
     { separator: true },
     {
       label: "New Branch from Stash…",
       action: async () => {
-        const r = await formDialog(`New branch from stash@{${s.index}}`, [{ key: "name", label: "Branch name", placeholder: "stash-work" }], "Create", "The branch starts at the commit the stash was made on. The stash is applied there and dropped.");
+        const r = await formDialog(`Branch from stash@{${s.index}}`, [{ key: "name", label: "Branch name", placeholder: "stash-work" }], "Create", "The branch starts at the commit the stash was made on. The stash is applied there and dropped.");
         if (r && String(r.name).trim()) await runOp({ op: "stashBranch", index: s.index, branch: String(r.name).trim() }, "Creating branch");
       },
     },

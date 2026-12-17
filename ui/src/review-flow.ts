@@ -38,7 +38,7 @@ async function fetchRemoteBranches(names: string[]) {
 /** Asks for the branch and the base, starts the review, and opens it. */
 export async function startReview(branch?: string) {
   const names = [...locals(), ...remotes()];
-  if (names.length < 2) return void (await confirmDialog("Review Branch", "A review needs two branches: the branch and its base.", "OK"));
+  if (names.length < 2) return void (await confirmDialog("Review Branch", "Need two branches", "OK", false, [], "A review needs two branches: the branch and its base."));
   const cur = app.repoState?.branch ?? names[0];
   // The current branch, or else a recent branch that is not a usual base.
   const recent = app.recent.map((r) => r.name).filter((n) => names.includes(n));
@@ -86,7 +86,7 @@ export async function finishReview(branch: string) {
 async function rebaseReviewed(branch: string, oldest: string) {
   if (currentBranch() !== branch) {
     if (!app.refs.some((b) => b.kind === "local" && b.name === branch)) return void toast(`${branch} is not a local branch. Only a local branch can be rebased.`, "info");
-    if (!(await confirmDialog("Interactive rebase", `The rebase rewrites ${branch}, so ${branch} must be checked out. Checkout ${branch} now?`, "Checkout"))) return;
+    if (!(await confirmDialog("Interactive rebase", `Checkout ${branch}?`, "Checkout", false, [], `The rebase rewrites ${branch}, so ${branch} must be checked out. Checkout ${branch} now?`))) return;
     const out = await runOp({ op: "checkout", target: branch, kind: "local" }, `Checking out ${branch}`);
     if (!out?.result.ok) return;
   }
@@ -110,6 +110,12 @@ export async function openReviewWindow(branch: string) {
       return branchSections().map(([title, items]): PickerSection => [title, items.filter((i) => !reviewed.has(i.value)).map((i) => ({ ...i, current: false }))]);
     },
     start: (b) => void startReview(b),
+    bases: (b) => branchSections(b),
+    setBase: async (b, base) => {
+      await fetchRemoteBranches([base]);
+      await api.reviewEdit({ action: "start", branch: b, base });
+      await loadReviews();
+    },
     rebase: (b, oldest) => void rebaseReviewed(b, oldest),
     openInIde: () => void openProjectInEditor(),
     fetch: (b) => fetchRemoteBranches([b, ...reviewPanel.all.filter((r) => r.branch === b).map((r) => r.base)]),
@@ -118,7 +124,7 @@ export async function openReviewWindow(branch: string) {
 }
 
 async function changeBase(r: ReviewSummary) {
-  const f = await formDialog(`Base of ${r.branch}`, [{ key: "base", label: "Into (base)", type: "branch", value: r.base, sections: () => branchSections(r.branch) }], "Change");
+  const f = await formDialog("Target Branch", [{ key: "base", label: "Into (base)", type: "branch", value: r.base, sections: () => branchSections(r.branch) }], "Change");
   if (!f) return;
   await api.reviewEdit({ action: "start", branch: r.branch, base: String(f.base) });
   await loadReviews();
@@ -127,11 +133,18 @@ async function changeBase(r: ReviewSummary) {
 reviewPanel.onNew = () => void startReview();
 reviewPanel.onOpen = (r) => void openReviewWindow(r.branch);
 reviewPanel.onFinish = (r) => void finishReview(r.branch);
+reviewPanel.onArchive = (r, archived) => void archiveReview(r, archived);
+
+async function archiveReview(r: ReviewSummary, archived: boolean) {
+  await api.reviewEdit({ action: "archive", branch: r.branch, archived });
+  await loadReviews();
+}
 reviewPanel.onMenu = (r, e) =>
   showMenu(e.clientX, e.clientY, [
     { label: "Open Review", action: () => void openReviewWindow(r.branch) },
     { label: `Merge into ${r.base}…`, disabled: !r.exists || r.merged || r.baseIsRemote, action: () => void finishReview(r.branch) },
-    { label: "Change the Base…", action: () => void changeBase(r) },
+    { label: "Change Target…", action: () => void changeBase(r) },
+    { label: r.archived ? "Unarchive Review" : "Archive Review", action: () => void archiveReview(r, !r.archived) },
     { separator: true },
     {
       label: "Remove Review…",

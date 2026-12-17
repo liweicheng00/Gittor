@@ -3,7 +3,7 @@
 // ignore file is not a setting: OK saves it when it has changes.
 
 import type { CommandPreview, GlobalIgnore, IgnoreMatch } from "./api";
-import { h, icon } from "./dom";
+import { h, icon, infoTip } from "./dom";
 import { addIgnoreLine, COMMON_IGNORES } from "./ignore-patterns";
 import { eventKey, formatKey, type Keymap } from "./keymap";
 import { settings, type Settings, type Theme } from "./settings";
@@ -45,7 +45,7 @@ export type Page = "general" | "git" | "ignore" | "editor" | "terminal" | "commi
 /** Editors and their commands for Open in Editor. A JetBrains IDE needs its command-line launcher:
  * Tools › Create Command-line Launcher, or the shell scripts of the Toolbox app. */
 export const EDITORS: [string, string][] = [
-  ["", "The default app of the system (no line)"],
+  ["", "System Default"],
   ["code --goto {file}:{line}:{column}", "Visual Studio Code"],
   ["cursor --goto {file}:{line}:{column}", "Cursor"],
   ["windsurf --goto {file}:{line}:{column}", "Windsurf"],
@@ -62,7 +62,7 @@ export const EDITORS: [string, string][] = [
 
 /** Terminal apps and their commands for Open in Terminal. */
 export const TERMINALS: [string, string][] = [
-  ["", "The terminal app of the system"],
+  ["", "System Default"],
   ["open -a Terminal {dir}", "Terminal (macOS)"],
   ["open -a iTerm {dir}", "iTerm2"],
   ["open -a Ghostty {dir}", "Ghostty"],
@@ -127,8 +127,9 @@ export function openSettingsDialog(ctx: SettingsContext): Promise<Settings | nul
     ];
     let page: Page = ctx.page ?? "general";
 
+    // The hint of a row is an explanation: it shows as an info icon next to the label.
     const row = (label: string, control: Node, hint = "") =>
-      h("label", { class: "settings-row" }, h("span", { class: "settings-label" }, label), h("div", { class: "settings-control" }, control, hint ? h("div", { class: "settings-hint" }, hint) : ""));
+      h("label", { class: "settings-row" }, h("span", { class: "settings-label" }, label, hint ? infoTip(hint) : ""), h("div", { class: "settings-control" }, control));
     const check = (label: string, get: () => boolean, set: (v: boolean) => void) => {
       const box = h("input", { type: "checkbox", checked: get() });
       box.addEventListener("change", () => set(box.checked));
@@ -155,12 +156,13 @@ export function openSettingsDialog(ctx: SettingsContext): Promise<Settings | nul
     };
 
     const general = () => [
-      row("Theme", select<Theme>([["system", "Same as the system"], ["light", "Light"], ["dark", "Dark"], ["plasma", "Plasma"], ["ember", "Ember"]], () => draft.theme, (v) => (draft.theme = v))),
-      row("Update", select<"merge" | "rebase">([["merge", "Merge the tracked branch"], ["rebase", "Rebase onto the tracked branch"]], () => draft.updateMode, (v) => (draft.updateMode = v)), "The default choice when the branch has commits of its own and cannot fast-forward."),
-      row("Refresh", check("Refresh when files or refs change outside the app", () => draft.autoRefresh, (v) => (draft.autoRefresh = v))),
+      row("Theme", select<Theme>([["system", "Auto"], ["light", "Light"], ["dark", "Dark"], ["plasma", "Plasma"], ["ember", "Ember"]], () => draft.theme, (v) => (draft.theme = v))),
+      row("Update", select<"merge" | "rebase">([["merge", "Merge"], ["rebase", "Rebase"]], () => draft.updateMode, (v) => (draft.updateMode = v)), "The default choice when the branch has commits of its own and cannot fast-forward."),
+      row("Refresh", check("Auto refresh", () => draft.autoRefresh, (v) => (draft.autoRefresh = v)), "Refresh when files or refs change outside the app."),
       row("Auto fetch", h("span", { class: "settings-inline" }, "Every ", number(() => draft.autoFetchMinutes, (v) => (draft.autoFetchMinutes = v), 0, 1440), " minutes"), "0 turns it off. Fetch asks for a password when a remote needs one."),
-      row("Stale branches", h("span", { class: "settings-inline" }, "After ", number(() => draft.staleDays, (v) => (draft.staleDays = v), 0, 3650), " days without a commit"), "A local branch then shows in the Stale group of the Branches tab. The days count back from the newest commit of the repository. 0 turns it off."),
-      row("Shortcut hints", check("After a click on a button that has a shortcut, show the shortcut next to the mouse", () => draft.keyHints, (v) => (draft.keyHints = v))),
+      row("Stale branches", h("span", { class: "settings-inline" }, "After ", number(() => draft.staleDays, (v) => (draft.staleDays = v), 0, 3650), " days"), "After this number of days without a commit, a local branch shows in the Stale group of the Branches tab. The days count back from the newest commit of the repository. 0 turns it off."),
+      row("Windows", check("Window per project", () => draft.windowPerProject, (v) => (draft.windowPerProject = v)), "Open each project in its own window. The worktrees of a project open as tabs in the window of the project. Another project opens in its own window."),
+      row("Shortcut hints", check("Show on click", () => draft.keyHints, (v) => (draft.keyHints = v)), "After a click on a button that has a shortcut, show the shortcut next to the mouse."),
       row("Updates", updatesControl()),
     ];
 
@@ -180,20 +182,20 @@ export function openSettingsDialog(ctx: SettingsContext): Promise<Settings | nul
         status.textContent = await ctx.updates.check();
         checkBtn.disabled = false;
       });
-      const auto = check("Check for updates automatically", () => draft.autoCheckUpdates, (v) => (draft.autoCheckUpdates = v));
+      const auto = check("Auto check", () => draft.autoCheckUpdates, (v) => (draft.autoCheckUpdates = v));
       void ctx.updates.status().then((s) => {
         version.replaceChildren(`Version ${s.version}`);
         // A test build has a pre-release label, for example 0.2.1-dev.5+a1b2c3d4.
         if (s.version.includes("-")) version.append(h("span", { class: "settings-test-build", title: "A test build: not a release" }, "Test build"));
         checkBtn.disabled = !s.enabled;
-        if (!s.enabled) status.textContent = "This build does not check for updates: only a release build from GitHub does.";
+        if (!s.enabled) status.replaceChildren("Disabled", infoTip("This build does not check for updates: only a release build from GitHub does."));
       });
       return h("div", { class: "settings-update" }, h("div", { class: "dialog-field-row" }, version, checkBtn, notes), auto, status);
     };
 
     const git = () => {
       const status = h("span", { class: "settings-hint" }, "");
-      const input = text(() => draft.gitPath, (v) => (draft.gitPath = v), "Automatic: the first git that works");
+      const input = text(() => draft.gitPath, (v) => (draft.gitPath = v), "Automatic");
       const test = h("button", {}, "Test");
       test.addEventListener("click", async (e) => {
         e.preventDefault();
@@ -217,12 +219,15 @@ export function openSettingsDialog(ctx: SettingsContext): Promise<Settings | nul
         }
       });
       return [
-        row("Git executable", h("div", { class: "dialog-field-row" }, input, browse, test)),
+        row(
+          "Git executable",
+          h("div", { class: "dialog-field-row" }, input, browse, test),
+          "Gittor runs this program for all git commands. An empty field takes the first git that works: git from PATH, then Homebrew, the Command Line Tools and Xcode. On macOS this skips the git of /usr/bin while the Xcode license is not accepted. Test shows the program that it takes.",
+        ),
         status,
-        h("p", { class: "settings-hint" }, "Gittor runs this program for all git commands. An empty field takes the first git that works: git from PATH, then Homebrew, the Command Line Tools and Xcode. On macOS this skips the git of /usr/bin while the Xcode license is not accepted. Test shows the program that it takes."),
         row(
           "Protected branches",
-          text(() => draft.protectedBranches, (v) => (draft.protectedBranches = v), "for example main master release/*"),
+          text(() => draft.protectedBranches, (v) => (draft.protectedBranches = v), "main release/*"),
           "Names of remote branches, separated by spaces; * matches any characters. Gittor does not force push to these branches, and it does not rewrite commits that are on them (squash, drop, reword, interactive rebase, drop or extract changes).",
         ),
       ];
@@ -231,13 +236,14 @@ export function openSettingsDialog(ctx: SettingsContext): Promise<Settings | nul
     // The global ignore page. Its elements live for the whole dialog, so a page switch keeps the text.
     let ignoreFile: GlobalIgnore | null = null;
     let ignoreLoading: Promise<void> | null = null;
-    const ignoreText = h("textarea", { class: "dialog-input ignore-text", spellcheck: false, placeholder: "One pattern on each line, as in .gitignore" });
+    const ignoreText = h("textarea", { class: "dialog-input ignore-text", spellcheck: false, placeholder: "One per line" });
     const ignorePath = h("div", { class: "ignore-path" });
     const ignoreStatus = h("span", { class: "settings-hint" });
     const ignoreChips = h("div", { class: "ignore-chips" });
     const ignoreDirty = () => ignoreFile !== null && ignoreText.value !== ignoreFile.text;
     const showIgnoreStatus = (msg = "", kind = "") => {
-      ignoreStatus.textContent = msg || (ignoreDirty() ? "Not saved" : ignoreFile?.exists ? "Saved" : "The file does not exist yet. Save makes it.");
+      if (!msg && !ignoreDirty() && !ignoreFile?.exists) ignoreStatus.replaceChildren("New file", infoTip("The file does not exist yet. Save makes it."));
+      else ignoreStatus.textContent = msg || (ignoreDirty() ? "Not saved" : "Saved");
       ignoreStatus.className = "settings-hint" + (kind ? " " + kind : ignoreDirty() ? " warn" : "");
     };
     const renderChips = () => {
@@ -260,7 +266,7 @@ export function openSettingsDialog(ctx: SettingsContext): Promise<Settings | nul
       ignoreFile = f;
       ignoreText.value = f.text;
       ignoreText.disabled = false;
-      ignorePath.replaceChildren(h("code", {}, f.path), h("div", { class: "settings-hint" }, f.configured ? "core.excludesFile names this file." : "The default file of git. core.excludesFile is not set."));
+      ignorePath.replaceChildren(h("code", {}, f.path), h("div", { class: "settings-hint" }, f.configured ? "Configured" : "Git default", infoTip(f.configured ? "core.excludesFile names this file." : "The default file of git. core.excludesFile is not set.")));
       renderChips();
       showIgnoreStatus();
     };
@@ -304,30 +310,35 @@ export function openSettingsDialog(ctx: SettingsContext): Promise<Settings | nul
         e.preventDefault();
         void saveIgnore();
       });
-      const reload = h("button", { title: "Read the file again. Changes that are not saved go." }, "Reload");
+      const reload = h("button", { title: "Reload" }, "Reload");
       reload.addEventListener("click", (e) => {
         e.preventDefault();
         void loadIgnore();
       });
-      const checkPath = h("input", { class: "dialog-input ignore-check-path", type: "text", placeholder: ctx.ignore.check ? "A path, for example .idea/workspace.xml" : "Open a repository to check a path", spellcheck: false, disabled: !ctx.ignore.check });
+      const checkPath = h("input", { class: "dialog-input ignore-check-path", type: "text", placeholder: ctx.ignore.check ? "Path" : "No repository", spellcheck: false, disabled: !ctx.ignore.check });
       const checkResult = h("div", { class: "settings-hint ignore-check-result" });
       const checkBtn = h("button", { disabled: !ctx.ignore.check }, "Check");
       const runCheck = async () => {
         const path = checkPath.value.trim();
         if (!ctx.ignore.check || !path) return;
         if (ignoreDirty()) {
-          checkResult.textContent = "Save the file first. Git checks the saved file.";
+          checkResult.replaceChildren("Save first", infoTip("Save the file first. Git checks the saved file."));
           checkResult.className = "settings-hint ignore-check-result warn";
           return;
         }
         try {
           const m = await ctx.ignore.check(path);
           checkResult.className = "settings-hint ignore-check-result " + (m?.ignored ? "ok" : "");
-          checkResult.textContent = !m
-            ? `Git does not ignore ${path}. No pattern matches.`
-            : m.ignored
-              ? `Git ignores ${path}: ${m.pattern} (${m.source}, line ${m.line})`
-              : `Git does not ignore ${path}: ${m.pattern} (${m.source}, line ${m.line}) keeps it.`;
+          checkResult.replaceChildren(
+            !m ? "Not ignored" : m.ignored ? `Ignored: ${m.pattern}` : `Kept: ${m.pattern}`,
+            infoTip(
+              !m
+                ? `Git does not ignore ${path}. No pattern matches.`
+                : m.ignored
+                  ? `Git ignores ${path}: ${m.pattern} (${m.source}, line ${m.line})`
+                  : `Git does not ignore ${path}: ${m.pattern} (${m.source}, line ${m.line}) keeps it.`,
+            ),
+          );
         } catch (err) {
           checkResult.textContent = String(err).replace(/^Error: /, "");
           checkResult.className = "settings-hint ignore-check-result error";
@@ -344,13 +355,12 @@ export function openSettingsDialog(ctx: SettingsContext): Promise<Settings | nul
         }
       });
       return [
-        h(
-          "p",
-          { class: "settings-hint" },
+        row(
+          "File",
+          ignorePath,
           "Git ignores these patterns in all your repositories, in addition to each .gitignore. Put files of your own tools here, for example of an editor. " +
             "Files that git tracks stay tracked.",
         ),
-        row("File", ignorePath),
         row("Add", ignoreChips),
         ignoreText,
         h("div", { class: "dialog-field-row ignore-actions" }, save, reload, ignoreStatus),
@@ -360,8 +370,9 @@ export function openSettingsDialog(ctx: SettingsContext): Promise<Settings | nul
 
     /** The parameters of a command: a click inserts one at the cursor. Then the commands that it makes. */
     const commandHelp = (input: HTMLInputElement, params: [string, string][], lines: (p: CommandPreview) => [string, string][]) => {
+      // Each chip has the meaning of its parameter in its tooltip.
       const rows = params.map(([name, meaning]) => {
-        const chip = h("button", { class: "param-chip", type: "button", title: `Insert ${name} at the cursor` }, name);
+        const chip = h("button", { class: "param-chip", type: "button", title: `${meaning}\nInsert ${name} at the cursor` }, name);
         chip.addEventListener("click", (e) => {
           e.preventDefault();
           const at = input.selectionStart ?? input.value.length;
@@ -371,7 +382,7 @@ export function openSettingsDialog(ctx: SettingsContext): Promise<Settings | nul
           input.focus();
           input.setSelectionRange(at + name.length, at + name.length);
         });
-        return h("div", { class: "param-row" }, chip, h("span", { class: "settings-hint" }, meaning));
+        return chip;
       });
       const box = h("div", { class: "command-preview" });
       let request = 0;
@@ -386,13 +397,13 @@ export function openSettingsDialog(ctx: SettingsContext): Promise<Settings | nul
       update();
       // Plain rows, not labels: a click on a text of a label would press the first button in it.
       const plain = (label: string, control: Node) => h("div", { class: "settings-row" }, h("span", { class: "settings-label" }, label), h("div", { class: "settings-control" }, control));
-      return [plain("Parameters", h("div", { class: "param-list" }, ...rows)), plain("Runs", box), update] as const;
+      return [plain("Parameters", h("div", { class: "param-row" }, ...rows)), plain("Runs", box), update] as const;
     };
 
     const editor = () => {
       const custom: [string, string] = ["custom", "Other command"];
       const pick = h("select", { class: "dialog-input editor-preset" }, ...[...EDITORS, custom].map(([v, l]) => h("option", { value: v }, l)));
-      const input = text(() => draft.editor, (v) => (draft.editor = v), "Empty: the default app of the system");
+      const input = text(() => draft.editor, (v) => (draft.editor = v), "System default");
       input.classList.add("editor-command");
       const sync = () => (pick.value = EDITORS.some(([v]) => v === draft.editor) ? draft.editor : "custom");
       sync();
@@ -417,23 +428,22 @@ export function openSettingsDialog(ctx: SettingsContext): Promise<Settings | nul
       input.addEventListener("input", sync);
       return [
         row("Editor", pick),
-        row("Command", input),
-        params,
-        runs,
-        h(
-          "p",
-          { class: "settings-hint" },
+        row(
+          "Command",
+          input,
           "The IDE button opens the folder of the repository as a project, then the file at the line. The preview uses src/main.rs at line 12, column 5. " +
             "No shell runs the command. Gittor also looks for the program in the PATH of your login shell. " +
             "A JetBrains IDE needs its command-line launcher: Tools › Create Command-line Launcher, or the shell scripts of the Toolbox app.",
         ),
+        params,
+        runs,
       ];
     };
 
     const terminal = () => {
       const custom: [string, string] = ["custom", "Other command"];
       const pick = h("select", { class: "dialog-input terminal-preset" }, ...[...TERMINALS, custom].map(([v, l]) => h("option", { value: v }, l)));
-      const input = text(() => draft.terminal, (v) => (draft.terminal = v), "Empty: the terminal app of the system");
+      const input = text(() => draft.terminal, (v) => (draft.terminal = v), "System default");
       input.classList.add("terminal-command");
       const sync = () => (pick.value = TERMINALS.some(([v]) => v === draft.terminal) ? draft.terminal : "custom");
       sync();
@@ -447,19 +457,21 @@ export function openSettingsDialog(ctx: SettingsContext): Promise<Settings | nul
       input.addEventListener("input", sync);
       return [
         row("Terminal", pick),
-        row("Command", input),
+        row("Command", input, "The command runs in the folder of the repository. No shell runs it. Gittor also looks for the program in the PATH of your login shell."),
         params,
         runs,
-        h("p", { class: "settings-hint" }, "The command runs in the folder of the repository. No shell runs it. Gittor also looks for the program in the PATH of your login shell."),
       ];
     };
 
     const commit = () => [
-      row("Subject length", h("span", { class: "settings-inline" }, number(() => draft.subjectLimit, (v) => (draft.subjectLimit = v), 0, 500), " characters at most")),
-      row("Body lines", h("span", { class: "settings-inline" }, number(() => draft.bodyLimit, (v) => (draft.bodyLimit = v), 0, 500), " characters at most")),
-      row("", check("A blank line after the subject", () => draft.blankAfterSubject, (v) => (draft.blankAfterSubject = v))),
-      row("Sign-off", check("Add Signed-off-by to new commits", () => draft.signOff, (v) => (draft.signOff = v))),
-      h("p", { class: "settings-hint" }, "0 turns a length check off. The checks show below the message and ask before a commit. Comment lines (#) do not count. An empty message gets the file of commit.template."),
+      row(
+        "Subject length",
+        h("span", { class: "settings-inline" }, number(() => draft.subjectLimit, (v) => (draft.subjectLimit = v), 0, 500), " chars max"),
+        "0 turns a length check off. The checks show below the message and ask before a commit. Comment lines (#) do not count. An empty message gets the file of commit.template.",
+      ),
+      row("Body lines", h("span", { class: "settings-inline" }, number(() => draft.bodyLimit, (v) => (draft.bodyLimit = v), 0, 500), " chars max")),
+      row("", check("Blank second line", () => draft.blankAfterSubject, (v) => (draft.blankAfterSubject = v))),
+      row("Sign-off", check("Add Signed-off-by", () => draft.signOff, (v) => (draft.signOff = v))),
     ];
 
     const diff = () => [
@@ -471,9 +483,12 @@ export function openSettingsDialog(ctx: SettingsContext): Promise<Settings | nul
     ];
 
     const history = () => [
-      row("Keep versions", h("span", { class: "settings-inline" }, number(() => draft.historyDays, (v) => (draft.historyDays = v), 1, 365), " days")),
-      row("Size limit", h("span", { class: "settings-inline" }, number(() => draft.historyMaxMb, (v) => (draft.historyMaxMb = v), 10, 10000), " MB for each repository")),
-      h("p", { class: "settings-hint" }, "Local History keeps versions of changed files in the git directory. Older versions are removed first."),
+      row(
+        "Keep versions",
+        h("span", { class: "settings-inline" }, number(() => draft.historyDays, (v) => (draft.historyDays = v), 1, 365), " days"),
+        "Local History keeps versions of changed files in the git directory. Older versions are removed first.",
+      ),
+      row("Size limit", h("span", { class: "settings-inline" }, number(() => draft.historyMaxMb, (v) => (draft.historyMaxMb = v), 10, 10000), " MB per repo")),
     ];
 
     const keymapPage = () => {
@@ -515,7 +530,7 @@ export function openSettingsDialog(ctx: SettingsContext): Promise<Settings | nul
           if (recording?.id === a.id) recording = null;
           render();
         });
-        return h("div", { class: "keymap-row" + (changed ? " changed" : "") }, h("span", { class: "keymap-label" }, a.label), h("span", { class: "keymap-keys" }, ...chips, add), reset);
+        return h("div", { class: "keymap-row" + (changed ? " changed" : "") }, h("span", { class: "keymap-label" }, a.label, a.hint ? infoTip(a.hint) : ""), h("span", { class: "keymap-keys" }, ...chips, add), reset);
       });
       const resetAll = h("button", {}, "Reset All Keys");
       resetAll.addEventListener("click", (e) => {
@@ -524,7 +539,9 @@ export function openSettingsDialog(ctx: SettingsContext): Promise<Settings | nul
         recording = null;
         render();
       });
-      return [h("div", { class: "keymap-list" }, ...rows), h("div", { class: "dialog-field-row" }, resetAll, conflicts.size ? h("span", { class: "settings-hint error" }, `${conflicts.size} key(s) are used by more than one action. The first action in the list wins.`) : "")];
+      return [h("div", { class: "keymap-list" }, ...rows), h("div", { class: "dialog-field-row" }, resetAll, conflicts.size
+            ? h("span", { class: "settings-hint error" }, icon("warning"), ` ${conflicts.size} conflicts`, infoTip(`${conflicts.size} key(s) are used by more than one action. The first action in the list wins.`))
+            : "")];
     };
 
     const render = () => {

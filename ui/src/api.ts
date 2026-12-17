@@ -277,6 +277,7 @@ export type Op =
   | { op: "commit"; paths: string[]; unversioned: string[]; partial?: { path: string; content: string }[]; hunks?: { path: string; ids: string[] }[]; message: string; amend: boolean; signOff?: boolean }
   | { op: "rollback"; paths: string[] }
   | { op: "addFiles"; paths: string[] }
+  | { op: "untrackFiles"; paths: string[] }
   | { op: "deleteUnversioned"; paths: string[] }
   | { op: "push"; branch: string; remote: string; remoteBranch: string; force: boolean; setUpstream: boolean; tags: boolean; rev?: string }
   | { op: "update"; mode: "merge" | "rebase"; options?: { ffOnly: boolean; noFf: boolean } }
@@ -394,6 +395,7 @@ export const api = {
   compareRefs: (left: string, right: string) =>
     call<{ left: string; right: string; base: string | null; onlyLeft: OutgoingCommit[]; onlyRight: OutgoingCommit[] }>("compare_refs", { left, right }),
   compare: (left: RevSpec, right: RevSpec) => call<{ changes: Change[] }>("compare", { left, right }),
+  mergeConflicts: (left: string, right: string) => call<string[]>("merge_conflicts", { left, right }),
   filePair: (left: RevSpec, right: RevSpec, path: string, oldPath: string | null) =>
     call<{ left: FileContent; right: FileContent }>("file_pair", { left, right, path, oldPath }),
   /** An image of the repository as a data: URL, for the Markdown preview; null when it is not there. */
@@ -578,12 +580,15 @@ export async function pickFolder(title = "Open Git Repository"): Promise<string 
 export type ReviewEdit =
   | { action: "start"; branch: string; base: string }
   | { action: "remove"; branch: string }
+  | { action: "archive"; branch: string; archived: boolean }
   | { action: "viewed"; branch: string; paths: string[]; viewed: boolean; commit?: string }
   | { action: "comment"; branch: string; path: string; line: number; endLine?: number; text: string; commit?: string }
   | { action: "deleteComment"; branch: string; id: string }
+  | { action: "editComment"; branch: string; id: string; text: string }
   | { action: "resolveComment"; branch: string; id: string; resolved: boolean };
 
 export type LocalNoteEdit =
   | { action: "add"; path: string; line: number; endLine?: number; text: string }
   | { action: "delete"; path: string; id: string }
+  | { action: "edit"; path: string; id: string; text: string }
   | { action: "resolve"; path: string; id: string; resolved: boolean };

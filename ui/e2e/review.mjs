@@ -49,7 +49,7 @@ await page.waitForSelector(".review-window");
 // From the merge base: logo.bin came to main later, so it is not a change of the branch.
 await within("the review shows the changes of the branch only", async () => (await files()) === "cli.rs");
 check("two commits", (await page.$$(".review-window .review-commit")).length === 3);
-await within("no conflicts", async () => (await text(".review-status")).includes("No conflicts with main"));
+await within("no conflicts", async () => (await text(".review-status")).includes("No conflicts"));
 
 // Viewed, and a note on the line of the cursor.
 await page.click(".review-window .review-file input.review-viewed");
@@ -147,6 +147,11 @@ const lineOf = await page.getAttribute(".review-window .note-card:has-text('Seco
 await within("Copy All copies all notes of the file", async () =>
   (await clipboard()) === `cli.rs\nThe file needs tests\n\ncli.rs:${lineOf}\nSecond note\n\ncli.rs:3\nUse a logger here`
     || (await clipboard()) === `cli.rs\nThe file needs tests\n\ncli.rs:3\nUse a logger here\n\ncli.rs:${lineOf}\nSecond note`);
+// Copy All Notes of the window copies the notes of all files of the review: here cli.rs only.
+const fileCopy = await clipboard();
+await page.evaluate(() => navigator.clipboard.writeText(""));
+await page.click(".review-window .review-copy-notes");
+await within("Copy All Notes copies the notes of all files of the review", async () => (await clipboard()) === fileCopy);
 
 // Resolve a note: only its icon stays in the diff, and Copy All leaves it out.
 await page.locator(".review-window .note-card:has-text('Use a logger here') .note-card-resolve").click();
@@ -174,7 +179,7 @@ await page.click(".review-window .review-file:has-text('cli.rs') input.review-vi
 await within("the file is viewed in the commit", async () => (await page.isChecked(".review-window .review-file:has-text('cli.rs') input.review-viewed")));
 await page.fill(".review-window .review-file-note-input", "A note on this commit");
 await page.keyboard.press("Enter");
-await within("the note is on the commit", async () => (await text(".review-window .review-notes")).includes("A note on this commit") && /of [0-9a-f]{8}/.test(await text(".review-window .review-notes-title")));
+await within("the note is on the commit", async () => (await text(".review-window .review-notes")).includes("A note on this commit"));
 await within("the commit row counts the note", async () => (await page.$$(".review-window .review-commit .review-file-notes")).length === 1);
 await shot("rv2b-commit");
 // The box of a commit row marks all of its files.
@@ -221,6 +226,18 @@ check("the switcher lists the reviews first", ((await text(".branch-picker .menu
 await shot("rv1c-review-switcher");
 await page.click(".branch-picker .menu-item:has-text('feature/cli → main')");
 await within("the switcher opens the first review", async () => (await files()) === "cli.rs");
+// The target branch of the open review: a pick changes it, and the review loads again.
+check("the base button shows the target branch", (await text(".review-base .branch-button-label")) === "main");
+await page.click(".review-base");
+await page.waitForSelector(".branch-picker");
+await page.click(".branch-picker .menu-item:has(.menu-label:text-is('fix/readme')) >> nth=0");
+await within("a new target branch shows in the window and in the tab", async () =>
+  (await text(".review-base .branch-button-label")) === "fix/readme" && (await text(".review-row:has-text('feature/cli')")).includes("→ fix/readme"));
+await shot("rv1c2-target-branch");
+await page.click(".review-base");
+await page.waitForSelector(".branch-picker");
+await page.click(".branch-picker .menu-item:has(.menu-label:text-is('main')) >> nth=0");
+await within("the target branch goes back to main", async () => (await text(".review-base .branch-button-label")) === "main" && (await text(".review-row:has-text('feature/cli')")).includes("→ main"));
 await page.keyboard.press("Escape");
 await within("the tab lists both reviews", async () => (await page.$$(".review-row")).length === 2);
 check("the tab counts the open reviews", (await text(".lp-tab[aria-label^='Reviews']")).includes("2"));
@@ -240,6 +257,17 @@ check("the branch is deleted", !has("feature/cli"));
 await within("the review shows as merged", async () => (await text(".review-row:has-text('feature/cli')")).includes("merged"));
 check("the other local changes stay", git("status", "--porcelain").includes("main.rs"));
 await shot("rv4-merged");
+
+// A merged review has Archive in place of Merge. The review goes to the closed Archived group.
+const cliRow = ".review-row:has-text('feature/cli')";
+check("a merged review offers Archive", (await text(`${cliRow} .review-finish`)) === "Archive");
+await page.click(`${cliRow} .review-finish`);
+await within("the review moves to the Archived group", async () => (await text(".review-group")).includes("Archived (1)") && !(await page.$(cliRow)));
+await page.click(".review-group");
+await page.waitForSelector(`${cliRow}.archived`);
+await shot("rv4b-archived");
+await page.click(`${cliRow} .review-finish:has-text('Unarchive')`);
+await within("Unarchive puts the review back", async () => !(await page.$(".review-group")) && !!(await page.$(`${cliRow}:not(.archived)`)));
 
 // Undo puts back main and the branch.
 await page.click(".toast button:has-text('Undo')");
@@ -288,7 +316,7 @@ await within("the remote branch shows its changes", async () => (await files()).
 await within("Merge is on for a local base", async () => !(await page.isDisabled(".review-window .review-merge")));
 await page.click(".review-window .review-merge");
 await page.waitForSelector(".dialog:has-text('Merge origin/feature/cli')");
-check("no delete box for a remote branch", !((await text(".dialog")) ?? "").includes("Delete the branch"));
+check("no delete box for a remote branch", !((await text(".dialog")) ?? "").includes("Delete branch after"));
 await shot("rv6-remote");
 await page.keyboard.press("Escape");
 await page.keyboard.press("Escape");
@@ -299,6 +327,12 @@ await within("the remote base shows", async () => (await text(".review-window .m
 await within("Merge is off for a remote base", () => page.isDisabled(".review-window .review-merge"));
 await page.keyboard.press("Escape");
 await within("the panel lists the remote review", async () => (await text(".review-panel")).includes("origin/feature/cli"));
+// A file that conflicts with the base shows C in the list of files.
+await newReview("topic/readme", "origin/main");
+await within("the status names the conflict", async () => (await text(".review-status")).includes("1 conflict"));
+await within("the conflicting file shows C", async () => (await text(".review-window .review-file:has-text('README.md') .status-end")) === "C");
+await shot("rv7-conflict-file");
+await page.keyboard.press("Escape");
 console.log("errors:", JSON.stringify(errors));
 await browser.close();
 if (errors.length) process.exit(1);

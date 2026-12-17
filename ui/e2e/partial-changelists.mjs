@@ -50,7 +50,7 @@ await page.waitForSelector(".editor.modified .view-line:has-text('line 18 debug'
 await page.waitForTimeout(800);
 await page.click(".editor.modified .view-line:has-text('line 18 debug')", { button: "right" });
 await page.waitForTimeout(300);
-await page.click(".action-label:has-text('Move Change to Another Changelist')");
+await page.click(".action-label:has-text('Move to Changelist')");
 await page.click(".menu-item:has-text('Debug')");
 await within("list.txt is in both changelists", async () => (await page.$$(".cl-file:has-text('list.txt')")).length === 2);
 const badges = await page.$$eval(".cl-split", (b) => b.map((x) => x.textContent));
@@ -61,7 +61,7 @@ await shot("pcl1-split-file");
 
 // Commit only the Changes changelist: line 2 goes in, line 18 stays local in Debug.
 await page.click(".cl-header:has-text('Changes')", { button: "right" });
-await page.click(".menu-item:has-text('Commit Only This Changelist')");
+await page.click(".menu-item:has-text('Commit Only This')");
 await page.fill(".commit-message", "Fix line 2");
 await page.keyboard.press("Control+Enter");
 await within("the commit is made", async () => git("log", "-1", "--format=%s") === "Fix line 2");

@@ -70,7 +70,7 @@ submodulePanel.onBranchMenu = (s, e) => void branchMenu(s, e);
 submodulePanel.onMenu = (s, e) =>
   showMenu(e.clientX, e.clientY, [
     { label: "Open as Repository", disabled: s.state === "uninitialized", action: () => void openRepo(submodulePath(s)) },
-    { label: s.state === "uninitialized" ? "Initialize and Update" : "Update to the Recorded Commit", action: () => void updateSubmodules([s.path]) },
+    { label: s.state === "uninitialized" ? "Initialize and Update" : "Update to Recorded", action: () => void updateSubmodules([s.path]) },
     { separator: true },
     { label: "Copy Path", action: () => void copyText(repoPath(s.path)) },
     { label: "Copy Relative Path", action: () => void copyText(s.path) },

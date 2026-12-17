@@ -24,7 +24,7 @@ the shortcut next to the mouse; Settings › General › Shortcut hints turns th
 
 | Keys | Action |
 |---|---|
-| `Ctrl/Cmd+O` | Open a repository |
+| `Ctrl/Cmd+O` | The page of the recent projects (a second press opens the folder picker) |
 | ``Ctrl/Cmd+` ``, `Ctrl/Cmd+1` … `Ctrl/Cmd+5` | The left tabs in their order: Files, Branches, Changes, Worktrees, Stash and Reviews |
 | `Ctrl/Cmd+6` | The submodules in the Changes tab |
 | `Ctrl/Cmd+K`, `Ctrl/Cmd+Enter` | Commit (from the tab, from the message field) |
@@ -33,7 +33,8 @@ the shortcut next to the mouse; Settings › General › Shortcut hints turns th
 | `Ctrl/Cmd+B` | New branch (from the current branch, or another one) |
 | `Ctrl/Cmd+T` | Update |
 | `Ctrl/Cmd+R`, `F5` | Refresh |
-| `Ctrl/Cmd+F` | Filter the log |
+| `Shift` `Shift`, `Ctrl/Cmd+Shift+O` | Go to File: find a file by its name and open it |
+| `Ctrl/Cmd+F` | Find in the open file; without one, filter the log |
 | `Ctrl/Cmd+E`, `Shift+F4` | Open the repository in the editor of Settings › Editor, with the selected file or the file of the diff (the IDE button) |
 | `Alt+F12` | Open a terminal in the folder of the repository (Settings › Terminal sets the app) |
 | `Ctrl/Cmd+Z` | Undo the last operation (outside a text field) |
@@ -48,6 +49,17 @@ the shortcut next to the mouse; Settings › General › Shortcut hints turns th
 | `Ctrl/Cmd+Alt+Left`, `Ctrl/Cmd+Alt+Right` | Back and Forward (also `Cmd+[` and `Cmd+]` on macOS) |
 | `Esc` | Hide the diff panel |
 | `Alt+Left`, `Alt+Right`, `Alt+Down` | In the merge window: take yours, theirs, or both for the current conflict |
+
+## Command line
+
+The app binary also runs commands without a window. A coding agent uses them to open a review of its
+branch and to read your notes.
+
+```sh
+ln -s /Applications/Gittor.app/Contents/MacOS/gittor /usr/local/bin/gittor   # macOS, once
+gittor review --help             # start, show, note, notes, resolve, archive, remove
+gittor skill --install           # the agent skill, in ~/.claude/skills/gittor-review
+```
 
 ## Where Gittor keeps its data
 

@@ -55,7 +55,7 @@ export class LogView {
     this.scroller = h("div", { class: "log-scroll", tabIndex: 0 });
     this.body = h("div", { class: "log-body" });
     this.spacer = h("div", { class: "log-spacer" }, this.body);
-    this.empty = h("div", { class: "log-empty", hidden: true }, "No commits match the filter.");
+    this.empty = h("div", { class: "log-empty", hidden: true }, "No matches");
     this.scroller.append(this.spacer);
     this.el = h("div", { class: "log" }, this.header, this.scroller, this.empty);
     this.scroller.addEventListener("scroll", () => this.render());
@@ -83,8 +83,8 @@ export class LogView {
       }
       return c;
     };
-    const collapse = h("button", { class: "icon-button", title: "Collapse all linear branches" }, icon("collapse"));
-    const expand = h("button", { class: "icon-button", title: "Expand all linear branches", disabled: !this.collapsed }, icon("expand"));
+    const collapse = h("button", { class: "icon-button", title: "Collapse Linear Branches" }, icon("collapse"));
+    const expand = h("button", { class: "icon-button", title: "Expand Linear Branches", disabled: !this.collapsed }, icon("expand"));
     collapse.addEventListener("click", () => this.onCollapseAll());
     expand.addEventListener("click", () => this.onExpandAll());
     const subject = col("subject", "Subject");

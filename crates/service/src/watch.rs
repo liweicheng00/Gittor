@@ -21,6 +21,8 @@ pub struct WatchState {
     pub repo: AtomicU64,
     /// Files in the working tree or the index changed.
     pub files: AtomicU64,
+    /// Another process, for example `gittor review`, changed the reviews.
+    pub reviews: AtomicU64,
 }
 
 #[derive(Serialize, Clone, Copy)]
@@ -29,11 +31,12 @@ pub struct WatchState {
 pub struct WatchCounters {
     pub repo: u64,
     pub files: u64,
+    pub reviews: u64,
 }
 
 impl WatchState {
     pub fn counters(&self) -> WatchCounters {
-        WatchCounters { repo: self.repo.load(Ordering::SeqCst), files: self.files.load(Ordering::SeqCst) }
+        WatchCounters { repo: self.repo.load(Ordering::SeqCst), files: self.files.load(Ordering::SeqCst), reviews: self.reviews.load(Ordering::SeqCst) }
     }
 }
 
@@ -131,6 +134,11 @@ impl RepoWatcher {
                 let _ = w.watch(&dir.join("refs"), RecursiveMode::Recursive);
                 let _ = w.watch(&dir.join("logs"), RecursiveMode::NonRecursive);
             }
+            // The files of the app: the reviews that `gittor review` writes.
+            let app = gittor_git::app_dir(common_dir);
+            if std::fs::create_dir_all(&app).is_ok() {
+                let _ = w.watch(&app, RecursiveMode::NonRecursive);
+            }
             if cfg!(target_os = "linux") {
                 for d in worktree_dirs(root) {
                     if w.watch(&d, RecursiveMode::NonRecursive).is_err() {
@@ -220,6 +228,7 @@ impl Worker {
         let mut index = false;
         let mut files: Vec<PathBuf> = Vec::new();
         let mut submodule = false;
+        let mut reviews = false;
         // For each repository inside this one: is it a submodule of this one?
         let mut gitlinks: std::collections::HashMap<PathBuf, bool> = std::collections::HashMap::new();
         for p in paths {
@@ -228,6 +237,10 @@ impl Worker {
                 Some(rel) if rel.as_os_str().is_empty() => {}
                 Some(rel) => {
                     let name = rel.to_string_lossy();
+                    if rel == Path::new("gittor").join("reviews.json") {
+                        reviews = true;
+                        continue;
+                    }
                     if name.ends_with(".lock") || name.starts_with("objects") || name.starts_with("gittor") {
                         continue;
                     }
@@ -262,7 +275,12 @@ impl Worker {
         if index || submodule || !files.is_empty() {
             self.state.files.fetch_add(1, Ordering::SeqCst);
         }
-        if repo || index || submodule || !files.is_empty() {
+        // The app writes the reviews too. Only a file that this process did not write counts.
+        let reviews = reviews && gittor_git::review::reviews_changed_outside(&self.common_dir);
+        if reviews {
+            self.state.reviews.fetch_add(1, Ordering::SeqCst);
+        }
+        if repo || index || submodule || reviews || !files.is_empty() {
             if let Some(f) = &self.on_change {
                 f(self.state.counters());
             }

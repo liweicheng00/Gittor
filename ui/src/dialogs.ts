@@ -2,7 +2,7 @@
 
 import { branchButton, type PickerSection } from "./branch-picker";
 import type { FinishMode, MergedBranches, PushInfo, ReviewDetail, WorktreeBlockers } from "./api";
-import { formatDate, h, icon } from "./dom";
+import { formatDate, h, icon, infoTip } from "./dom";
 
 interface DialogButton {
   label: string;
@@ -11,8 +11,9 @@ interface DialogButton {
   value: string;
 }
 
-/** Shows a modal and resolves with the value of the clicked button, or null on Escape or Cancel. */
-function modal(title: string, body: Node[], buttons: DialogButton[], wide = false): Promise<string | null> {
+/** Shows a modal and resolves with the value of the clicked button, or null on Escape or Cancel. `info`
+ * shows as an info icon next to the title. */
+function modal(title: string, body: Node[], buttons: DialogButton[], wide = false, info?: string): Promise<string | null> {
   return new Promise((resolve) => {
     const prevFocus = document.activeElement as HTMLElement | null;
     const close = (v: string | null) => {
@@ -44,7 +45,7 @@ function modal(title: string, body: Node[], buttons: DialogButton[], wide = fals
     const dialog = h(
       "div",
       { class: "dialog" + (wide ? " wide" : ""), role: "dialog", "aria-modal": "true", "aria-label": title },
-      h("div", { class: "dialog-title" }, title),
+      h("div", { class: "dialog-title" }, title, info ? infoTip(info) : ""),
       ...body,
       h("div", { class: "dialog-buttons" }, cancel, ...btns),
     );
@@ -58,10 +59,11 @@ function modal(title: string, body: Node[], buttons: DialogButton[], wide = fals
   });
 }
 
-/** A question with one button. `list` shows below the message, one item on each line. */
-export async function confirmDialog(title: string, message: string, okLabel: string, danger = false, list: string[] = []): Promise<boolean> {
+/** A question with one button. `list` shows below the message, one item on each line. `info` is an
+ * explanation in the tooltip of an info icon. A dangerous action keeps its consequences in `message`. */
+export async function confirmDialog(title: string, message: string, okLabel: string, danger = false, list: string[] = [], info?: string): Promise<boolean> {
   const body = [h("p", { class: "dialog-text" }, message), ...(list.length ? [h("pre", { class: "dialog-files" }, list.join("\n"))] : [])];
-  const r = await modal(title, body, [{ label: okLabel, value: "ok", primary: !danger, danger }]);
+  const r = await modal(title, body, [{ label: okLabel, value: "ok", primary: !danger, danger }], false, info);
   return r === "ok";
 }
 
@@ -78,16 +80,19 @@ export interface Field {
   display?: (value: string) => string;
   placeholder?: string;
   browse?: () => Promise<string | null>;
+  /** An explanation of the field, in the tooltip of an info icon next to its label. */
+  info?: string;
 }
 
 /** A small form. Resolves with the field values, or null on Cancel. */
 export async function formDialog(title: string, fields: Field[], okLabel: string, note?: string): Promise<Record<string, string | boolean> | null> {
   const inputs = new Map<string, HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>();
+  const tip = (f: Field) => (f.info ? infoTip(f.info) : "");
   const rows = fields.map((f) => {
     if (f.type === "select") {
       const sel = h("select", { class: "dialog-input" }, ...(f.options ?? []).map(([v, l]) => h("option", { value: v, selected: v === f.value }, l)));
       inputs.set(f.key, sel);
-      return h("label", { class: "dialog-field" }, h("span", {}, f.label), sel);
+      return h("label", { class: "dialog-field" }, h("span", {}, f.label, tip(f)), sel);
     }
     if (f.type === "branch") {
       // A button that opens the branch picker, as the branch switcher of the toolbar. A hidden input keeps the value.
@@ -99,12 +104,12 @@ export async function formDialog(title: string, fields: Field[], okLabel: string
       });
       show(input.value);
       inputs.set(f.key, input);
-      return h("div", { class: "dialog-field" }, h("span", {}, f.label), btn.el, input);
+      return h("div", { class: "dialog-field" }, h("span", {}, f.label, tip(f)), btn.el, input);
     }
     if (f.type === "checkbox") {
       const input = h("input", { type: "checkbox", checked: !!f.value });
       inputs.set(f.key, input);
-      return h("label", { class: "dialog-check" }, input, f.label);
+      return h("label", { class: "dialog-check" }, input, f.label, tip(f));
     }
     const input =
       f.type === "textarea"
@@ -119,11 +124,10 @@ export async function formDialog(title: string, fields: Field[], okLabel: string
         if (p) input.value = p;
       });
     }
-    return h("label", { class: "dialog-field" }, h("span", {}, f.label), h("div", { class: "dialog-field-row" }, input, browse));
+    return h("label", { class: "dialog-field" }, h("span", {}, f.label, tip(f)), h("div", { class: "dialog-field-row" }, input, browse));
   });
-  const body: Node[] = [...rows];
-  if (note) body.push(h("p", { class: "dialog-note" }, note));
-  const r = await modal(title, body, [{ label: okLabel, value: "ok", primary: true }]);
+  // The note is an explanation: it shows as an info icon next to the title.
+  const r = await modal(title, rows, [{ label: okLabel, value: "ok", primary: true }], false, note);
   if (r !== "ok") return null;
   const out: Record<string, string | boolean> = {};
   for (const f of fields) {
@@ -150,7 +154,7 @@ export async function resetDialog(target: string, branch: string): Promise<"soft
       return h("label", { class: "dialog-radio" + (v === "hard" ? " danger-text" : "") }, input, h("b", {}, label), h("span", {}, text));
     }),
   );
-  const r = await modal(`Reset ${branch} to ${target}`, [list], [{ label: "Reset", value: "ok", primary: true }]);
+  const r = await modal(`Reset to ${target}`, [list], [{ label: "Reset", value: "ok", primary: true }], false, `Reset ${branch} to ${target}`);
   return r === "ok" ? (chosen as "soft" | "mixed" | "hard" | "keep") : null;
 }
 
@@ -189,7 +193,11 @@ export async function pushDialog(info: PushInfo, upTo?: string): Promise<PushCho
             h("span", { class: "rebase-author" }, formatDate(c.time)),
           ),
         )
-      : [h("div", { class: "muted" }, info.newBranch ? "The branch has no commits that are not on the remote. The push creates the remote branch." : "There are no commits to push.")]),
+      : [
+          info.newBranch
+            ? h("div", { class: "muted" }, "New remote branch", infoTip("The branch has no commits that are not on the remote. The push creates the remote branch."))
+            : h("div", { class: "muted" }, "Nothing to push"),
+        ]),
   );
   const force = h("input", { type: "checkbox" });
   const tags = h("input", { type: "checkbox" });
@@ -197,7 +205,9 @@ export async function pushDialog(info: PushInfo, upTo?: string): Promise<PushCho
   const warn = h(
     "p",
     { class: "dialog-note danger-text", hidden: info.behind === 0 },
-    `${info.upstream ?? "The remote branch"} has ${info.behind} commit(s) that are not in ${info.branch}. Update the branch first, or force push.`,
+    icon("warning"),
+    ` ${info.behind} behind`,
+    infoTip(`${info.upstream ?? "The remote branch"} has ${info.behind} commit(s) that are not in ${info.branch}. Update the branch first, or force push.`),
   );
   const body = [
     h(
@@ -211,18 +221,29 @@ export async function pushDialog(info: PushInfo, upTo?: string): Promise<PushCho
       badge,
     ),
     commits,
-    h("p", { class: "dialog-note" }, `${info.outgoing.length} commit(s) to push${info.outgoing.length >= 1000 ? " (the first 1000 are shown)" : ""}.`),
+    h(
+      "p",
+      { class: "dialog-note" },
+      `${info.outgoing.length} commit(s)`,
+      infoTip(`${info.outgoing.length} commit(s) to push${info.outgoing.length >= 1000 ? " (the first 1000 are shown)" : ""}.`),
+    ),
     warn,
     h(
       "div",
       { class: "push-options" },
-      h("label", { class: "dialog-check" }, force, "Force push (with lease: it stops when the remote has commits you did not fetch)"),
-      h("label", { class: "dialog-check" }, tags, "Push tags that point to the pushed commits"),
-      upTo ? "" : h("label", { class: "dialog-check" }, upstream, "Set the remote branch as the tracked branch"),
+      h("label", { class: "dialog-check" }, force, "Force push", infoTip("Force push with lease: it stops when the remote has commits you did not fetch.")),
+      h("label", { class: "dialog-check" }, tags, "Push tags", infoTip("Push tags that point to the pushed commits.")),
+      upTo ? "" : h("label", { class: "dialog-check" }, upstream, "Track remote branch", infoTip("Set the remote branch as the tracked branch.")),
     ),
   ];
   if (upTo) upstream.checked = false;
-  const r = await modal(upTo ? `Push Commits up to ${upTo} to ${info.remote ?? "remote"}` : `Push Commits to ${info.remote ?? "remote"}`, body, [{ label: "Push", value: "ok", primary: true }], true);
+  const r = await modal(
+    `Push to ${info.remote ?? "remote"}`,
+    body,
+    [{ label: "Push", value: "ok", primary: true }],
+    true,
+    upTo ? `Push the commits up to ${upTo} to ${info.remote ?? "remote"}.` : undefined,
+  );
   if (r !== "ok" || !remote.value || !target.value.trim()) return null;
   return { remote: remote.value, remoteBranch: target.value.trim(), force: force.checked, setUpstream: upstream.checked, tags: tags.checked };
 }
@@ -243,12 +264,16 @@ export async function updateDialog(branch: string, upstream: string, mode: "merg
     ...modes.map(([v, label, text]) => {
       const input = h("input", { type: "radio", name: "update-mode", value: v, checked: v === chosen });
       input.addEventListener("change", () => (chosen = v));
-      return h("label", { class: "dialog-radio" }, input, h("b", {}, label), h("span", {}, text));
+      return h("label", { class: "dialog-radio" }, input, h("b", {}, label), infoTip(text));
     }),
   );
-  const why = h("p", { class: "dialog-text update-why" }, `${branch} cannot fast-forward to ${upstream}: each of them has commits that the other does not have.`);
-  const note = h("p", { class: "dialog-note" }, "Local changes are stashed and restored.");
-  const r = await modal(`Update ${branch}`, [why, list, note], [{ label: "Update", value: "ok", primary: true }]);
+  const why = h(
+    "p",
+    { class: "dialog-text update-why" },
+    "Branches diverged",
+    infoTip(`${branch} cannot fast-forward to ${upstream}: each of them has commits that the other does not have.`),
+  );
+  const r = await modal(`Update ${branch}`, [why, list], [{ label: "Update", value: "ok", primary: true }], false, "Local changes are stashed and restored.");
   return r === "ok" ? chosen : null;
 }
 
@@ -287,10 +312,7 @@ export async function conflictsDialog(files: string[], oursLabel: string, theirs
   const mark = () => rows.forEach((r, i) => r.classList.toggle("selected", selected.has(files[i])));
   list.append(...rows);
   mark();
-  const body = [
-    h("p", { class: "dialog-note" }, `Left: ${oursLabel}. Right: ${theirsLabel}. Double-click a file to merge it.`),
-    list,
-  ];
+  const body = [list];
   const r = await modal(
     `Conflicts (${files.length})`,
     body,
@@ -300,6 +322,7 @@ export async function conflictsDialog(files: string[], oursLabel: string, theirs
       { label: "Merge…", value: "merge", primary: true },
     ],
     true,
+    `Left: ${oursLabel}. Right: ${theirsLabel}. Double-click a file to merge it.`,
   );
   if (!r) return null;
   const paths = dbl ? [dbl] : files.filter((f) => selected.has(f));
@@ -319,10 +342,15 @@ export async function credentialDialog(prompt: { text: string; secret: boolean; 
   const body = [
     text,
     input,
-    h("label", { class: "dialog-check" }, remember, "Remember until Gittor closes"),
-    h("p", { class: "dialog-note" }, "To keep it longer, set up a git credential helper or an SSH agent."),
+    h("label", { class: "dialog-check" }, remember, "Remember", infoTip("Remember until Gittor closes.")),
   ];
-  const r = await modal(prompt.secret ? "Password" : "Git needs an answer", body, [{ label: "OK", value: "ok", primary: true }]);
+  const r = await modal(
+    prompt.secret ? "Password" : "Git Prompt",
+    body,
+    [{ label: "OK", value: "ok", primary: true }],
+    false,
+    "To keep it longer, set up a git credential helper or an SSH agent.",
+  );
   return r === "ok" ? { answer: input.value, remember: remember.checked } : null;
 }
 
@@ -379,12 +407,19 @@ export async function deleteMergedDialog(
     }
     if (mine !== seq) return;
     shown = { mode, key, names: r.branches.map((b) => b.name) };
-    how.textContent =
+    // The consequence of a delete stays on the screen; the rest is in the info icon.
+    const tip = infoTip(
       mode === "into"
-        ? `The same list as git branch --merged ${key[0]}. Branches with a long-lived name, such as main or uat, and branches in another worktree are not checked at first. Deleting a branch in a worktree removes the worktree folder; Undo creates the branch again, not the folder.`
+        ? `The same list as git branch --merged ${key[0]}. Branches with a long-lived name, such as main or uat, and branches in another worktree are not checked at first.`
         : r.native
           ? "Git finds the branches with git branch --delete-merged."
-          : "Your git is older than 2.56, so Gittor applies the rules of git branch --delete-merged itself.";
+          : "Your git is older than 2.56, so Gittor applies the rules of git branch --delete-merged itself.",
+    );
+    tip.classList.add("merged-how");
+    how.replaceChildren(
+      ...(mode === "into" ? ["Deleting a branch in a worktree removes the worktree folder; Undo creates the branch again, not the folder."] : []),
+      tip,
+    );
     boxes.clear();
     list.replaceChildren(
       ...(r.branches.length
@@ -394,8 +429,8 @@ export async function deleteMergedDialog(
             boxes.set(b.name, box);
             const where = b.worktree
               ? b.worktreeDirty
-                ? `worktree ${b.worktree.split(/[\\/]/).pop()} has local changes`
-                : `worktree ${b.worktree.split(/[\\/]/).pop()} is removed too`
+                ? `${b.worktree.split(/[\\/]/).pop()} dirty`
+                : `removes ${b.worktree.split(/[\\/]/).pop()}`
               : b.suggestKeep
                 ? "long-lived"
                 : mode === "tracked"
@@ -416,10 +451,10 @@ export async function deleteMergedDialog(
               "div",
               { class: "muted" },
               mode === "into"
-                ? `No other local branch is merged into ${key[0]}.`
+                ? "None merged"
                 : key.length
-                  ? "No local branch is merged into the branch that it tracks."
-                  : "Type at least one pattern.",
+                  ? "None merged"
+                  : "Need a pattern",
             ),
           ]),
     );
@@ -450,13 +485,11 @@ export async function deleteMergedDialog(
       "label",
       { class: "dialog-check merged-mode" },
       trackedRadio,
-      h("span", {}, "Merged into the branch that each one tracks"),
+      h("span", {}, "Merged into upstream"),
       input,
-    ),
-    h(
-      "p",
-      { class: "dialog-note" },
-      "The tracked branch of a local branch is the remote branch that Update pulls from, for example origin/fix/h-01. Give a branch (origin/main), a remote (origin, for its HEAD), or a glob (origin/** or ** for all). Separate patterns with spaces.",
+      infoTip(
+        "Merged into the branch that each one tracks. The tracked branch of a local branch is the remote branch that Update pulls from, for example origin/fix/h-01. Give a branch (origin/main), a remote (origin, for its HEAD), or a glob (origin/** or ** for all). Separate patterns with spaces.",
+      ),
     ),
     list,
     summary,
@@ -495,21 +528,30 @@ export async function finishReviewDialog(d: ReviewDetail): Promise<{ mode: Finis
       if (!edited) message.value = messages[m];
       messageField.hidden = m === "rebase";
     });
-    return h("label", { class: "dialog-check review-mode" }, r, h("span", {}, h("b", {}, label), h("br", {}), h("span", { class: "muted-inline" }, hint)));
+    return h("label", { class: "dialog-check review-mode" }, r, h("b", {}, label), infoTip(hint));
   });
   const del = h("input", { type: "checkbox", checked: true });
   const warnings: Node[] = [];
-  if (s.conflicts.length) warnings.push(h("p", { class: "dialog-note danger-text" }, icon("warning"), ` ${s.conflicts.length} file(s) conflict: ${s.conflicts.join(", ")}. Merge commit and Squash stop for the merge tool only when ${s.base} is checked out.`));
-  if (s.viewed < s.files) warnings.push(h("p", { class: "dialog-note" }, `${s.files - s.viewed} of ${s.files} file(s) are not marked as viewed.`));
+  if (s.conflicts.length)
+    warnings.push(
+      h(
+        "p",
+        { class: "dialog-note danger-text" },
+        icon("warning"),
+        ` ${s.conflicts.length} conflicts`,
+        infoTip(`${s.conflicts.length} file(s) conflict: ${s.conflicts.join(", ")}. Merge commit and Squash stop for the merge tool only when ${s.base} is checked out.`),
+      ),
+    );
+  if (s.viewed < s.files)
+    warnings.push(h("p", { class: "dialog-note" }, `${s.files - s.viewed} not viewed`, infoTip(`${s.files - s.viewed} of ${s.files} file(s) are not marked as viewed.`)));
   const body = [
     h("p", { class: "dialog-text" }, h("b", {}, s.branch), " → ", h("b", {}, s.base)),
     ...radios,
     messageField,
-    ...(s.branchIsRemote ? [] : [h("label", { class: "dialog-check" }, del, `Delete the branch ${s.branch} after the merge`)]),
+    ...(s.branchIsRemote ? [] : [h("label", { class: "dialog-check" }, del, "Delete branch after", infoTip(`Delete the branch ${s.branch} after the merge.`))]),
     ...warnings,
-    h("p", { class: "dialog-note" }, "Undo puts the two branches back."),
   ];
-  const r = await modal(`Merge ${s.branch}`, body, [{ label: "Merge", value: "ok", primary: true }], true);
+  const r = await modal(`Merge ${s.branch}`, body, [{ label: "Merge", value: "ok", primary: true }], true, "Undo puts the two branches back.");
   if (r !== "ok") return null;
   return { mode, message: message.value.trim(), deleteBranch: !s.branchIsRemote && del.checked };
 }
@@ -524,20 +566,18 @@ export async function removeWorktreeDialog(path: string, b: WorktreeBlockers | n
     body.push(
       h("p", { class: "dialog-text" }, "Git counts these files as changes, so it does not remove the worktree by itself. They are lost:"),
       h("pre", { class: "dialog-files" }, [...b.files, ...(b.more ? [`… and ${b.more} more`] : [])].join("\n")),
-      h(
-        "p",
-        { class: "dialog-note" },
-        "Git counts each file that no .gitignore covers, also when an editor hides it. Editors and Finder make such files, for example .idea/, .vscode/ and .DS_Store. Add them to .gitignore, or to the global ignore file (Settings › Global Ignore), to keep them out of the count.",
-      ),
     );
   }
   if (b?.submodules) {
     body.push(h("p", { class: "dialog-text" }, "The worktree has submodules. Git removes such a worktree only with force, also a clean one. Commits in a submodule that you did not push are lost."));
   }
   if (b?.locked != null) {
-    body.push(h("p", { class: "dialog-text" }, `The worktree is locked${b.locked ? `: ${b.locked}` : ""}. A lock keeps a worktree, for example one on a removable disk.`));
+    body.push(h("p", { class: "dialog-text" }, `Locked${b.locked ? `: ${b.locked}` : ""}`, infoTip(`The worktree is locked${b.locked ? `: ${b.locked}` : ""}. A lock keeps a worktree, for example one on a removable disk.`)));
   }
   const onlyLock = b?.locked != null && !b.files.length && !b.submodules;
   const label = b?.files.length || b?.submodules ? "Remove Anyway" : onlyLock ? "Unlock and Remove" : "Remove";
-  return (await modal("Remove Worktree", body, [{ label, value: "ok", danger: true }], true)) === "ok";
+  const ignoreInfo = b?.files.length
+    ? "Git counts each file that no .gitignore covers, also when an editor hides it. Editors and Finder make such files, for example .idea/, .vscode/ and .DS_Store. Add them to .gitignore, or to the global ignore file (Settings › Global Ignore), to keep them out of the count."
+    : undefined;
+  return (await modal("Remove Worktree", body, [{ label, value: "ok", danger: true }], true, ignoreInfo)) === "ok";
 }

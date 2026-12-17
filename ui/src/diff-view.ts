@@ -9,10 +9,11 @@ import "monaco-editor/esm/vs/basic-languages/monaco.contribution";
 import EditorWorker from "monaco-editor/esm/vs/editor/editor.worker?worker";
 import { api, type Blame, type Change, type FileContent, type MermaidSvg, type RevSpec } from "./api";
 import { statusName } from "./changes-panel";
-import { copyText, h, icon } from "./dom";
+import { copyText, h, icon, infoTip } from "./dom";
 import { markBlocks, removedAnchors } from "./markdown-model";
 import { blocksOf, renderMarkdown, updateDoc } from "./markdown-preview";
 import { NoteLayer, type NoteHandlers, type NoteItem } from "./note-layer";
+import { PreviewFind } from "./preview-find";
 import { save, settings } from "./settings";
 import { GLOW_MONACO, glowMonacoThemes } from "./glow-monaco";
 
@@ -50,6 +51,13 @@ export function editorFont(): { fontSize: number; fontFamily?: string } {
 
 const views = new Set<DiffView>();
 
+/** The diff view that holds an element, for example the target of a key. */
+export function diffViewAt(el: Element | null): DiffView | undefined {
+  if (!el) return undefined;
+  for (const v of views) if (v.el.contains(el)) return v;
+  return undefined;
+}
+
 /** Applies the diff settings (font, layout options) to every diff view. */
 export function applyDiffSettings() {
   for (const v of views) v.applySettings();
@@ -74,6 +82,8 @@ export class DiffView {
   private markdown: { left: string; right: string; kind: "diff" | "added" | "deleted" | "view" } | null = null;
   /** The editor that shows the file when the preview is off. */
   private editorMode: "diff" | "single" = "diff";
+  /** The find bar of the Markdown preview. The editors use the find widget of Monaco. */
+  private previewFind: PreviewFind;
   /** In one column: the blocks of the old text, which a diff puts between the new blocks. */
   private oldBlocks: { el: HTMLElement; block: [number, number] }[] = [];
   private path = "";
@@ -137,12 +147,14 @@ export class DiffView {
     this.title = h("span", { class: "diff-title" });
     this.sides = h("span", { class: "diff-sides" });
     this.stats = h("span", { class: "diff-stats" });
-    const copyPath = btn(icon("copy"), "Copy the absolute path of the file", () => this.path && void copyText(repoPath(this.path)));
+    const copyPath = btn(icon("copy"), "Copy Path", () => this.path && void copyText(repoPath(this.path)));
     this.annotateBox = h("input", { type: "checkbox" });
     this.annotateBox.addEventListener("change", () => void this.annotate());
-    const annotate = h("label", { class: "diff-option", title: "Show the commit that last changed each line (git blame). Click an annotation to go to its commit." }, this.annotateBox, "Annotate");
-    this.historyBtn = btn(icon("history"), "Show the history of this file", () => this.source && this.onHistory(this.source.path));
-    const editBtn = btn(icon("edit"), "Open in the editor (F4)", () => this.openInEditor(), "openInEditor");
+    const annotate = h("label", { class: "diff-option", title: "git blame. Click an annotation to go to its commit." }, this.annotateBox, "Annotate");
+    this.historyBtn = btn(icon("history"), "Show History", () => this.source && this.onHistory(this.source.path));
+    const editBtn = btn(icon("edit"), "Open in Editor", () => this.openInEditor(), "openInEditor");
+    const findBtn = btn(icon("search"), "Find", () => this.find(), "filter");
+    findBtn.classList.add("diff-find");
     editBtn.classList.add("diff-open-editor");
     this.previewBtn = h("button", { class: "tb-button diff-preview-toggle", hidden: true }, "Preview");
     this.previewBtn.addEventListener("click", () => {
@@ -153,6 +165,8 @@ export class DiffView {
     const toolbar = h(
       "div",
       { class: "diff-toolbar" },
+      // The narrow layout shows the diff as a page; Back closes it. Other layouts hide the button.
+      h("button", { class: "icon-button diff-back", title: "Back", "aria-label": "Back", onclick: () => this.onHide() }, icon("back")),
       btn(icon("up"), "Previous change (Shift+F7)", () => this.goToDiff("previous"), "previousChange"),
       btn(icon("down"), "Next change (F7)", () => this.goToDiff("next"), "nextChange"),
       btn(icon("prev-file"), "Previous file (Alt+Up)", () => this.onPrevFile(), "previousFile"),
@@ -161,21 +175,23 @@ export class DiffView {
       copyPath,
       this.historyBtn,
       editBtn,
+      findBtn,
       this.stats,
       h("span", { class: "spacer" }),
       this.sides,
       this.previewBtn,
       annotate,
-      toggle("Side by side", "sideBySide", "Show the two versions side by side, or in one column"),
-      toggle("Ignore whitespace", "ignoreWhitespace", "Ignore leading and trailing whitespace changes"),
-      toggle("Collapse unchanged", "collapseUnchanged", "Hide unchanged regions"),
+      toggle("Side by side", "sideBySide", ""),
+      toggle("Ignore whitespace", "ignoreWhitespace", ""),
+      toggle("Collapse unchanged", "collapseUnchanged", ""),
       btn(icon("close"), "Hide the diff panel", () => this.onHide(), "hideDiff"),
     );
     this.notice = h("div", { class: "diff-notice" });
     this.host = h("div", { class: "diff-host" });
     this.singleHost = h("div", { class: "diff-host", hidden: true });
     this.previewHost = h("div", { class: "diff-host md-preview", hidden: true, tabIndex: 0 });
-    this.el = h("section", { class: "diff" }, toolbar, h("div", { class: "diff-area" }, this.notice, this.host, this.singleHost, this.previewHost));
+    this.previewFind = new PreviewFind(this.previewHost);
+    this.el = h("section", { class: "diff" }, toolbar, h("div", { class: "diff-area" }, this.notice, this.host, this.singleHost, this.previewHost, this.previewFind.el));
     this.editor = monaco.editor.createDiffEditor(this.host, {
       readOnly: true,
       originalEditable: false,
@@ -220,7 +236,7 @@ export class DiffView {
     modified.onContextMenu((e) => (this.menuAt = { x: e.event.posx, y: e.event.posy }));
     modified.addAction({
       id: "gittor.moveChange",
-      label: "Move Change to Another Changelist…",
+      label: "Move to Changelist…",
       precondition: "gittorCanMoveChange",
       contextMenuGroupId: "0_changelist",
       run: (ed) => {
@@ -245,7 +261,7 @@ export class DiffView {
         if (c) this.revertChange(c);
       },
     });
-    this.message("Select a file to see the diff.");
+    this.message("Select a file");
   }
 
   /**
@@ -317,6 +333,18 @@ export class DiffView {
     return this.singleEditor;
   }
 
+  private inlineOnly = false;
+  /** Side by side, from the setting, unless the layout has room for one column only. */
+  private get sideBySide(): boolean {
+    return settings.sideBySide && !this.inlineOnly;
+  }
+  /** The narrow layout shows the diff in one column, and keeps the setting. */
+  setInlineOnly(on: boolean) {
+    if (on === this.inlineOnly) return;
+    this.inlineOnly = on;
+    this.applyOptions();
+  }
+
   applySettings() {
     this.applyOptions();
     this.editor.updateOptions(editorFont());
@@ -326,7 +354,7 @@ export class DiffView {
 
   private applyOptions() {
     this.editor.updateOptions({
-      renderSideBySide: settings.sideBySide,
+      renderSideBySide: this.sideBySide,
       ignoreTrimWhitespace: settings.ignoreWhitespace,
       hideUnchangedRegions: { enabled: settings.collapseUnchanged },
     });
@@ -398,7 +426,7 @@ export class DiffView {
     this.renderHunks();
   }
 
-  /** Local changes: allows "Move Change to Another Changelist". Null turns it off. */
+  /** Local changes: allows "Move to Changelist". Null turns it off. */
   setMoveChange(fn: ((line: number, at: { x: number; y: number }) => void) | null) {
     this.onMoveChange = fn;
     this.moveKey.set(!!fn);
@@ -468,6 +496,15 @@ export class DiffView {
     const changes = this.singleHost.hidden ? (this.editor.getLineChanges() ?? []) : [];
     const first = changes.map((c) => Math.max(1, c.modifiedStartLineNumber)).find((l) => l >= top.startLineNumber && l <= top.endLineNumber);
     return { line: first ?? top.startLineNumber, column: 1 };
+  }
+
+  /** Opens the find widget of the editor that shows, or the find bar of the Markdown preview. */
+  find() {
+    if (!this.notice.hidden) return;
+    if (!this.previewHost.hidden) return this.previewFind.show();
+    const ed = this.editorMode === "single" ? this.single : this.editor.getModifiedEditor();
+    ed.focus();
+    void ed.getAction("actions.find")?.run();
   }
 
   openInEditor() {
@@ -634,7 +671,8 @@ export class DiffView {
     if (this.sides.textContent !== text) this.sides.textContent = text;
   }
 
-  message(text: string, title = "") {
+  /** `info` is an explanation in the tooltip of an info icon after the text. */
+  message(text: string, title = "", info?: string) {
     this.shownKey = "";
     this.clearBlame();
     this.noteLayer.clear();
@@ -645,7 +683,7 @@ export class DiffView {
     this.title.textContent = title;
     delete this.title.dataset.key;
     this.stats.textContent = "";
-    this.notice.textContent = text;
+    this.notice.replaceChildren(text, info ? infoTip(info) : "");
     this.notice.hidden = false;
     this.setModels("", "", undefined);
     this.markdown = null;
@@ -695,8 +733,8 @@ export class DiffView {
     // The numbers of the same file stay until the new diff is ready.
     if (!same) this.stats.textContent = "";
     const tooBig = (f: FileContent) => !f.binary && !f.missing && f.text === null && f.size > 0;
-    if (left.binary || right.binary) return this.showNotice("Binary file. The contents cannot be compared as text.");
-    if (tooBig(left) || tooBig(right)) return this.showNotice("The file is larger than 5 MB. The diff is not shown.");
+    if (left.binary || right.binary) return this.showNotice("Binary file", "The contents cannot be compared as text.");
+    if (tooBig(left) || tooBig(right)) return this.showNotice("File too large", "The file is larger than 5 MB. The diff is not shown.");
     this.notice.hidden = true;
     const lang = languageFor(change.path);
     const kind = view ? "view" : left.missing === right.missing ? "diff" : right.missing ? "deleted" : "added";
@@ -721,6 +759,7 @@ export class DiffView {
     if (!on || !this.markdown) {
       const was = !this.previewHost.hidden;
       this.previewHost.hidden = true;
+      if (this.previewFind.open) this.previewFind.close();
       this.previewHost.replaceChildren();
       this.previewLayout = "";
       this.oldBlocks = [];
@@ -747,12 +786,12 @@ export class DiffView {
     let texts: [string, string][];
     if (m.kind === "view") texts = [[m.right, ""]];
     else if (m.kind !== "diff") texts = [[m.kind === "deleted" ? m.left : m.right, m.kind === "deleted" ? "Deleted file" : "New file"]];
-    else if (settings.sideBySide) texts = [[m.left, this.sideNames[0] || "Before"], [m.right, this.sideNames[1] || "After"]];
+    else if (this.sideBySide) texts = [[m.left, this.sideNames[0] || "Before"], [m.right, this.sideNames[1] || "After"]];
     else texts = [[m.right, this.sideNames[1] || "After"]];
     // In one column, the old blocks that a change removed show between the new blocks.
     for (const b of this.oldBlocks) b.el.remove();
-    this.oldBlocks = m.kind === "diff" && !settings.sideBySide ? blocksOf(renderMarkdown(m.left, ctx)) : [];
-    const layout = `${this.path}\0${m.kind}\0${settings.sideBySide}\0${texts.map((t) => t[1]).join("\0")}`;
+    this.oldBlocks = m.kind === "diff" && !this.sideBySide ? blocksOf(renderMarkdown(m.left, ctx)) : [];
+    const layout = `${this.path}\0${m.kind}\0${this.sideBySide}\0${texts.map((t) => t[1]).join("\0")}`;
     const docs = [...this.previewHost.querySelectorAll<HTMLElement>(".md-col > .md-body")];
     if (keep && layout === this.previewLayout && docs.length === texts.length) {
       // The same file again, changed on disk: the blocks with the same source keep their elements.
@@ -767,6 +806,7 @@ export class DiffView {
       this.previewHost.scrollTop = top;
     }
     this.previewLayout = layout;
+    this.previewFind.refresh();
     this.markPreview();
   }
 
@@ -849,8 +889,8 @@ export class DiffView {
     );
   }
 
-  private showNotice(text: string) {
-    this.notice.textContent = text;
+  private showNotice(text: string, info: string) {
+    this.notice.replaceChildren(text, infoTip(info));
     this.notice.hidden = false;
     this.setModels("", "", undefined);
     this.markdown = null;

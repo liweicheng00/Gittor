@@ -8,12 +8,13 @@ import { repoPath } from "./copy";
 import { api } from "./api";
 import { setFileViewReload, showLocalDiff } from "./commit-flow";
 import { DiffView } from "./diff-view";
+import { fileFinderHooks } from "./file-finder";
 import { showMenu } from "./context-menu";
 import { copyText, h, icon } from "./dom";
 import { openInEditor } from "./editor-flow";
 import { showHistory } from "./history-flow";
 import { keymap } from "./keyboard";
-import { listLocalNotes, localNoteHandlers } from "./local-notes";
+import { LOCAL_NOTES_CHANGED, listLocalNotes, localNoteCounts, localNoteHandlers } from "./local-notes";
 import { NotesPanel } from "./notes-panel";
 import { visit } from "./nav";
 import { jumpToOid } from "./repo";
@@ -27,10 +28,14 @@ let request = 0;
 async function loadFiles() {
   stale = false;
   const req = ++request;
-  const files = await api.worktreeFiles().catch(() => null);
+  const [files, notes] = await Promise.all([api.worktreeFiles().catch(() => null), localNoteCounts()]);
   if (req !== request || !files) return;
   filesPanel.setFiles(files);
+  filesPanel.setNoteCounts(notes);
 }
+
+// A note was added, changed or removed (local-notes.ts): the counts of the tree change.
+window.addEventListener(LOCAL_NOTES_CHANGED, () => void localNoteCounts().then((c) => filesPanel.setNoteCounts(c)));
 
 /** A new set of local changes can add or remove files. The tab loads them now, or when it shows. */
 commitPanel.onLoad = (files) => {
@@ -84,7 +89,7 @@ function renderTabs() {
     });
     if (close) {
       // Mod+W closes the active file, so its button names the key.
-      const x = h("button", { class: "center-tab-close", title: "Close the file", "data-key-action": on ? "closeProject" : undefined }, icon("close"));
+      const x = h("button", { class: "center-tab-close", title: "Close", "data-key-action": on ? "closeProject" : undefined }, icon("close"));
       x.addEventListener("click", (e) => {
         e.stopPropagation();
         close();
@@ -94,7 +99,7 @@ function renderTabs() {
     return el;
   };
   centerTabs.replaceChildren(
-    tab("Log", active === null, "The log of the commits", () => showLog()),
+    tab("Log", active === null, "", () => showLog()),
     ...openFiles.map((p) => tab(p.slice(p.lastIndexOf("/") + 1), p === active, p, () => void openFile(p), () => closeFile(p))),
   );
 }
@@ -125,6 +130,12 @@ function closeFile(path: string) {
   else showLog();
 }
 
+// Go to File (double Shift) opens the file that the user finds by its name.
+fileFinderHooks.open = (path) => {
+  filesPanel.select(path);
+  void openFile(path);
+};
+
 /** Opens a file of the working tree in the center panel, with its notes. `again` loads it again. */
 async function openFile(path: string, again = false) {
   if (!again) {
@@ -152,7 +163,7 @@ async function openFile(path: string, again = false) {
     if (req !== fileRequest || active !== path) return;
     if (pair.right.missing) {
       notesPanel.clear();
-      return ed.message("The file is not in the working tree.");
+      return ed.message("Not in worktree");
     }
     ed.showFile(path, pair.right);
     if (pair.right.binary) return notesPanel.clear();
@@ -188,7 +199,7 @@ filesPanel.onMenu = (path, e) => {
     { label: "Open in Editor", shortcut: keymap.shortcut("openInEditor"), action: () => void openInEditor(path) },
     { label: "Show History", disabled: change?.change.status === "?", action: () => showHistory(path) },
     {
-      label: "Show in the Changes Tab",
+      label: "Show in Changes",
       disabled: !change,
       action: () => {
         if (!change) return;

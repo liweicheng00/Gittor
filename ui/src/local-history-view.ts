@@ -32,7 +32,7 @@ export async function openLocalHistory(path: string, cb: LocalHistoryCallbacks) 
     overlay.remove();
     document.removeEventListener("keydown", onKey, true);
   };
-  const revertBtn = h("button", { class: "tb-button", title: "Write the selected version back to the file", disabled: true }, "Revert");
+  const revertBtn = h("button", { class: "tb-button", disabled: true }, "Revert");
   revertBtn.addEventListener("click", async () => {
     if (selected < 0) return;
     if (await cb.revert(entries[selected])) await load();
@@ -41,10 +41,10 @@ export async function openLocalHistory(path: string, cb: LocalHistoryCallbacks) 
   closeBtn.addEventListener("click", close);
   const grip = h("div", { class: "vgrip" });
   const body = h("div", { class: "history-body" }, list, grip, d.el);
-  const title = all ? h("b", {}, "Local History: recent changes") : h("span", {}, h("b", {}, "Local History of "), h("code", {}, path));
+  const title = all ? h("b", {}, "Local History") : h("span", {}, h("b", {}, "Local History: "), h("code", {}, path));
   const win = h(
     "div",
-    { class: "history-window", role: "dialog", "aria-label": all ? "Local History" : `Local History of ${path}` },
+    { class: "history-window", role: "dialog", "aria-label": all ? "Local History" : `Local History: ${path}` },
     h("div", { class: "merge-header" }, title, " ", count, h("span", { class: "spacer" }), revertBtn, closeBtn),
     body,
   );
@@ -117,7 +117,7 @@ export async function openLocalHistory(path: string, cb: LocalHistoryCallbacks) 
     );
     selected = -1;
     revertBtn.disabled = true;
-    if (!entries.length) d.message(all ? "Local History has no versions yet. It keeps a version when a file changes." : "Local History has no versions of this file.");
+    if (!entries.length) d.message("No versions", "", all ? "Local History has no versions yet. It keeps a version when a file changes." : undefined);
     else void select(0);
     list.focus();
   };

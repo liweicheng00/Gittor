@@ -34,7 +34,7 @@ export class FilterBar {
   private authors: HTMLDataListElement;
   private value: LogFilter = emptyFilter();
   private timer = 0;
-  onChange: (f: LogFilter) => void = () => {};
+  onChange: (f: LogFilter) => void | Promise<void> = () => {};
   /** Called on Enter in the text box; returns true when the text was a commit that the log jumped to. */
   onJump: (query: string) => Promise<boolean> = async () => false;
 
@@ -51,8 +51,8 @@ export class FilterBar {
     this.clear = h("button", { class: "filter-clear", title: "Clear all filters", hidden: true }, icon("close"), "Clear");
     this.info = h("span", { class: "filter-info" });
     // The options of the text: a regular expression and the same case. They stay after Clear.
-    this.regexBtn = h("button", { class: "filter-opt", title: "Regex: the text is a regular expression" }, ".*");
-    this.caseBtn = h("button", { class: "filter-opt", title: "Match Case: the text and the user match with the same case only" }, "Aa");
+    this.regexBtn = h("button", { class: "filter-opt", title: "Regex" }, ".*");
+    this.caseBtn = h("button", { class: "filter-opt", title: "Match Case" }, "Aa");
     this.regexBtn.addEventListener("click", () => this.update({ regex: !this.value.regex }));
     this.caseBtn.addEventListener("click", () => this.update({ matchCase: !this.value.matchCase }));
     for (const input of [this.text, this.author, this.path]) {
@@ -62,10 +62,15 @@ export class FilterBar {
       if (e.key !== "Enter") return;
       clearTimeout(this.timer);
       const q = this.text.value.trim();
-      if (/^[0-9a-f]{4,40}$/i.test(q) && (await this.onJump(q))) {
-        this.text.value = "";
-        this.update({ text: "" });
-        return;
+      // A hash goes to its commit in the log without the text filter. The filter of the input event can
+      // already be on: take it off first.
+      if (/^[0-9a-f]{4,40}$/i.test(q)) {
+        if (this.value.text) await this.set({ ...this.value, text: "" }, true);
+        if (await this.onJump(q)) {
+          this.text.value = "";
+          return;
+        }
+        this.text.value = q;
       }
       this.update({ text: q });
     });
@@ -79,7 +84,10 @@ export class FilterBar {
     });
     this.clear.addEventListener("click", () => this.set({ ...emptyFilter(), regex: this.value.regex, matchCase: this.value.matchCase }, true));
     const textBox = h("span", { class: "filter-text-box" }, this.text, this.regexBtn, this.caseBtn);
-    this.el = h("div", { class: "filter-bar" }, textBox, this.branchBtn, this.author, this.authors, this.path, this.since, this.clear, this.info);
+    // The narrow layout shows the text field only. This button shows the other filters too.
+    const more = h("button", { class: "icon-button filter-more", title: "More Filters", "aria-label": "More Filters", "aria-expanded": "false" }, icon("filter"));
+    more.addEventListener("click", () => more.setAttribute("aria-expanded", String(this.el.classList.toggle("show-all"))));
+    this.el = h("div", { class: "filter-bar" }, textBox, more, this.branchBtn, this.author, this.authors, this.path, this.since, this.clear, this.info);
   }
 
   private debounce() {
@@ -145,7 +153,8 @@ export class FilterBar {
     this.set(next, true);
   }
 
-  set(f: LogFilter, notify: boolean) {
+  /** Sets the filter. With `notify`, the promise ends when the log has loaded again. */
+  async set(f: LogFilter, notify: boolean) {
     this.value = f;
     if (this.text.value.trim() !== f.text) this.text.value = f.text;
     if (this.author.value.trim() !== f.author) this.author.value = f.author;
@@ -167,7 +176,7 @@ export class FilterBar {
     this.branchBtn.title = f.branches.join(", ");
     this.branchClear.hidden = f.branches.length === 0 && !f.noMerges;
     this.clear.hidden = !(f.branches.length || f.author || f.text || f.path || f.since || f.noMerges);
-    if (notify) this.onChange(f);
+    if (notify) await this.onChange(f);
   }
 
   setInfo(text: string) {

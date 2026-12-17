@@ -24,7 +24,7 @@ export function showLocalHistory(path: string) {
     current: async (p) => (await api.filePair("worktree", "worktree", p, null)).right,
     revert: async (r) => {
       const what = r.blob ? `Write the version of ${formatLocalTime(r.time)} back to ${r.path}?` : `Delete ${r.path}? It did not exist at ${formatLocalTime(r.time)}.`;
-      if (!(await confirmDialog("Revert to a Local History version", `${what} Local History keeps the current content first.`, "Revert"))) return false;
+      if (!(await confirmDialog("Revert Version", `${what} Local History keeps the current content first.`, "Revert"))) return false;
       const out = await runOp({ op: "revertLocalHistory", path: r.path, blob: r.blob }, `Reverting ${r.path}`);
       if (out?.result.ok) void loadLocalChanges();
       return !!out?.result.ok;

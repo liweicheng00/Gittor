@@ -5,6 +5,7 @@
 //! table of commands by name.
 
 pub mod askpass;
+pub mod cli;
 pub mod config;
 pub mod errors;
 pub mod events;

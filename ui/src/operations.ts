@@ -9,7 +9,7 @@ import { showMenu } from "./context-menu";
 import { confirmDialog, deleteMergedDialog, formDialog, messageDialog, removeWorktreeDialog, resetDialog } from "./dialogs";
 import { copyText } from "./dom";
 import { toast } from "./notify";
-import { applyView, jumpToOid, loadRefs, openRepo } from "./repo";
+import { applyView, jumpToOid, loadFileState, loadRefs, openRepo } from "./repo";
 import { short } from "./selection";
 import { banner, branchBtn, sidebar, statusActivity, task, worktreePanel } from "./shell";
 import { openRebaseEditor } from "./rebase-flow";
@@ -23,8 +23,10 @@ export async function runOp(op: Op, label: string, errorAction?: { label: string
   // The watcher reports the changes of this operation; the view reloads below anyway.
   app.watchQuietUntil = Date.now() + 1500;
   if (!outcome) return undefined;
-  await applyView(outcome.view, true);
-  await loadRefs();
+  if (outcome.view) {
+    await applyView(outcome.view, true);
+    await loadRefs();
+  } else await loadFileState();
   const r = outcome.result;
   if (r.ok) {
     app.lastUndo = r.undo.length ? { actions: r.undo, message: r.message } : null;
@@ -56,7 +58,7 @@ export async function runOp(op: Op, label: string, errorAction?: { label: string
 export async function undoLast() {
   const u = app.lastUndo;
   if (!u) {
-    statusActivity.textContent = "There is nothing to undo";
+    statusActivity.textContent = "Nothing to undo";
     return;
   }
   app.lastUndo = null;
@@ -67,12 +69,27 @@ export const currentBranch = () => app.repoState?.branch ?? app.view?.head?.repl
 
 export async function checkoutBranch(b: BranchInfo) {
   if (b.kind === "tag") return checkoutCommit(b.oid, b.name);
+  // Git refuses a branch that another worktree has checked out. Gittor opens that worktree instead.
+  const local = b.kind === "remote" ? b.name.slice(b.name.indexOf("/") + 1) : b.name;
+  const other = await worktreeOf(local);
+  if (other) {
+    await openRepo(other.path);
+    toast(`Opened the worktree of ${local}`);
+    return;
+  }
   // The checkout of a remote branch fetches it first.
   await runOp({ op: "checkout", target: b.name, kind: b.kind }, b.kind === "remote" ? `Fetching and checking out ${b.name}` : `Checking out ${b.name}`);
 }
 
+/** The other worktree that has the local branch checked out, if any. */
+async function worktreeOf(branch: string): Promise<Worktree | undefined> {
+  const list = await api.worktrees().catch(() => [] as Worktree[]);
+  return list.find((w) => !w.current && w.branch === branch && !w.prunable);
+}
+
 export async function checkoutCommit(oid: string, label = short(oid)) {
-  if (!(await confirmDialog("Checkout a commit", `HEAD will point to ${label} directly (detached HEAD). New commits will not be on a branch until you create one.`, "Checkout"))) return;
+  const info = `HEAD will point to ${label} directly (detached HEAD). New commits will not be on a branch until you create one.`;
+  if (!(await confirmDialog("Checkout a commit", `Detach at ${label}?`, "Checkout", false, [], info))) return;
   await runOp({ op: "checkout", target: oid, kind: "commit" }, `Checking out ${label}`);
 }
 
@@ -92,7 +109,7 @@ export async function newBranch(at: string, atLabel: string) {
       sections: () => [...extra, ...branchSections()],
       display: (v) => (v === at ? atLabel : v),
     },
-    { key: "checkout", label: "Checkout the new branch", type: "checkbox", value: true },
+    { key: "checkout", label: "Checkout branch", type: "checkbox", value: true },
   ], "Create");
   if (!r || !String(r.name).trim()) return;
   await runOp({ op: "createBranch", name: String(r.name).trim(), at: String(r.from || at), checkout: !!r.checkout }, "Creating branch");
@@ -105,9 +122,9 @@ export const newBranchHere = () => {
 };
 
 export async function newTag(at: string, atLabel: string) {
-  const r = await formDialog(`New tag on ${atLabel}`, [
+  const r = await formDialog(`New Tag: ${atLabel}`, [
     { key: "name", label: "Tag name", placeholder: "v1.0.0" },
-    { key: "message", label: "Message (optional; makes an annotated tag)", type: "textarea" },
+    { key: "message", label: "Message", type: "textarea", info: "Optional. A message makes an annotated tag." },
   ], "Create");
   if (!r || !String(r.name).trim()) return;
   await runOp({ op: "createTag", name: String(r.name).trim(), at, message: String(r.message) }, "Creating tag");
@@ -117,7 +134,7 @@ export async function mergeIntoCurrent(rev: string, label: string) {
   const cur = currentBranch();
   if (!cur) return toast("HEAD is detached. Checkout a branch first.", "error");
   const r = await formDialog(
-    `Merge ${label} into ${cur}`,
+    `Merge ${label} → ${cur}`,
     [
       {
         key: "kind",
@@ -125,15 +142,17 @@ export async function mergeIntoCurrent(rev: string, label: string) {
         type: "select",
         value: "",
         options: [
-          ["", "Fast-forward when possible, else a merge commit"],
-          ["noFf", "Always a merge commit (--no-ff)"],
-          ["ffOnly", "Only a fast-forward (--ff-only)"],
-          ["squash", "Squash: the changes become local changes (--squash)"],
+          ["", "Auto"],
+          ["noFf", "No Fast-Forward"],
+          ["ffOnly", "Fast-Forward Only"],
+          ["squash", "Squash"],
         ],
+        info:
+          "Auto: fast-forward when possible, else a merge commit.\nNo Fast-Forward: always a merge commit (--no-ff).\nFast-Forward Only: only a fast-forward (--ff-only).\nSquash: the changes become local changes (--squash).",
       },
-      { key: "message", label: "Message of the merge commit (empty: the message of git)", placeholder: `Merge ${label}` },
-      { key: "noCommit", label: "Stop before the merge commit, so you can check it first (--no-commit)", type: "checkbox", value: false },
-      { key: "allowUnrelated", label: "Allow a branch without a common commit (--allow-unrelated-histories)", type: "checkbox", value: false },
+      { key: "message", label: "Message", placeholder: `Merge ${label}`, info: "The message of the merge commit. Empty: the message of git." },
+      { key: "noCommit", label: "No commit", type: "checkbox", value: false, info: "Stop before the merge commit, so you can check it first (--no-commit)." },
+      { key: "allowUnrelated", label: "Allow unrelated", type: "checkbox", value: false, info: "Allow a branch without a common commit (--allow-unrelated-histories)." },
     ],
     "Merge",
   );
@@ -147,16 +166,21 @@ export async function rebaseCurrentOnto(rev: string, label: string) {
   const cur = currentBranch();
   if (!cur) return toast("HEAD is detached. Checkout a branch first.", "error");
   const r = await formDialog(
-    `Rebase ${cur} onto ${label}`,
+    `Rebase onto ${label}`,
     [
-      { key: "from", label: "Only the commits after (git rebase --onto; empty: all commits that the target does not have)", placeholder: "for example main" },
-      { key: "updateRefs", label: "Update refs: move the other branches on these commits too (--update-refs)", type: "checkbox", value: false },
-      { key: "rebaseMerges", label: "Keep the merge commits (--rebase-merges)", type: "checkbox", value: false },
-      { key: "keepEmpty", label: "Keep empty commits (--keep-empty)", type: "checkbox", value: false },
-      { key: "autosquash", label: "Autosquash: join fixup! and squash! commits into their commits (--autosquash)", type: "checkbox", value: false },
+      {
+        key: "from",
+        label: "After commit",
+        placeholder: "for example main",
+        info: "Only the commits after this one (git rebase --onto). Empty: all commits that the target does not have.",
+      },
+      { key: "updateRefs", label: "Update refs", type: "checkbox", value: false, info: "Move the other branches on these commits too (--update-refs)." },
+      { key: "rebaseMerges", label: "Keep merges", type: "checkbox", value: false, info: "Keep the merge commits (--rebase-merges)." },
+      { key: "keepEmpty", label: "Keep empty", type: "checkbox", value: false, info: "Keep empty commits (--keep-empty)." },
+      { key: "autosquash", label: "Autosquash", type: "checkbox", value: false, info: "Join fixup! and squash! commits into their commits (--autosquash)." },
     ],
     "Rebase",
-    `The commits of ${cur} get new hashes.`,
+    `Rebase ${cur} onto ${label}. The commits of ${cur} get new hashes.`,
   );
   if (!r) return;
   const options = { from: String(r.from ?? "").trim(), updateRefs: !!r.updateRefs, rebaseMerges: !!r.rebaseMerges, keepEmpty: !!r.keepEmpty, autosquash: !!r.autosquash };
@@ -196,10 +220,10 @@ export async function rewriteSelected(kind: "squash" | "drop" | "reword" | "auth
     const chosen = range.entries.filter((e) => sel.has(e.oid));
     const first = chosen[0];
     const r = await formDialog(
-      chosen.length > 1 ? `Edit the author of ${chosen.length} commits` : `Edit the author of ${short(first.oid)}`,
+      chosen.length > 1 ? `Edit Author (${chosen.length})` : "Edit Author",
       [{ key: "author", label: "Author", value: `${first.author} <${first.authorEmail}>`, placeholder: "Name <email>" }],
       "Save",
-      "The author date and the committer stay. The commits after them get new hashes.",
+      `${chosen.length > 1 ? `Edit the author of ${chosen.length} commits.` : `Edit the author of ${short(first.oid)}.`} The author date and the committer stay. The commits after them get new hashes.`,
     );
     if (!r) return;
     const author = String(r.author).trim();
@@ -208,7 +232,7 @@ export async function rewriteSelected(kind: "squash" | "drop" | "reword" | "auth
     what = "Edit author";
   } else if (kind === "reword") {
     const entry = range.entries.find((e) => e.oid === rows[0].oid)!;
-    const message = await messageDialog(`Edit the message of ${short(entry.oid)}`, entry.message, "Save");
+    const message = await messageDialog(`Reword ${short(entry.oid)}`, entry.message, "Save");
     if (!message) return;
     plan = range.entries.map((e) => (e.oid === entry.oid ? { oid: e.oid, action: "reword", message } : { oid: e.oid, action: "pick" }));
     what = "Reword";
@@ -252,13 +276,13 @@ export async function interactiveRebaseFrom(oid: string) {
 
 export async function deleteBranch(b: BranchInfo) {
   if (b.kind === "tag") {
-    if (await confirmDialog("Delete tag", `Delete the tag ${b.name}?`, "Delete", true)) await runOp({ op: "deleteTag", name: b.name }, "Deleting tag");
+    if (await confirmDialog("Delete tag", `Delete ${b.name}?`, "Delete", true)) await runOp({ op: "deleteTag", name: b.name }, "Deleting tag");
     return;
   }
-  if (!(await confirmDialog("Delete branch", `Delete the local branch ${b.name}?`, "Delete", true))) return;
+  if (!(await confirmDialog("Delete branch", `Delete ${b.name}?`, "Delete", true))) return;
   const out = await runOp({ op: "deleteBranch", name: b.name, force: false }, "Deleting branch");
   if (out && !out.result.ok && /not fully merged/.test(out.result.message)) {
-    if (await confirmDialog("Branch is not merged", `${b.name} has commits that are not merged. Delete it anyway? The commits can be lost.`, "Delete Anyway", true)) {
+    if (await confirmDialog("Not Merged", `${b.name} has commits that are not merged. Delete it anyway? The commits can be lost.`, "Delete Anyway", true)) {
       await runOp({ op: "deleteBranch", name: b.name, force: true }, "Deleting branch");
     }
   }
@@ -271,14 +295,14 @@ export async function deleteRefs(refs: BranchInfo[]) {
   const tags = refs.filter((b) => b.kind === "tag").map((b) => b.name);
   const names = [...branches.map((n) => `branch ${n}`), ...tags.map((n) => `tag ${n}`)];
   if (!names.length) return;
-  if (!(await confirmDialog(`Delete ${names.length} branches and tags`, "Delete these branches and tags? Undo creates them again.", "Delete", true, names))) return;
+  if (!(await confirmDialog(`Delete ${names.length} Refs`, "Delete these branches and tags? Undo creates them again.", "Delete", true, names))) return;
   const out = await runOp({ op: "deleteRefs", branches, tags, force: false }, "Deleting branches and tags");
   const m = out && !out.result.ok ? /^Not merged, so kept: (.*)$/m.exec(out.result.message) : null;
   if (!m || !out) return;
   const open = m[1].split(", ");
   const first = out.result.undo;
   const what = open.length === 1 ? `${open[0]} has commits` : `${open.join(", ")} have commits`;
-  if (!(await confirmDialog("Branches are not merged", `${what} that are not merged. Delete anyway? The commits can be lost.`, "Delete Anyway", true))) return;
+  if (!(await confirmDialog("Not Merged", `${what} that are not merged. Delete anyway? The commits can be lost.`, "Delete Anyway", true))) return;
   const again = await runOp({ op: "deleteRefs", branches: open, tags: [], force: true }, "Deleting branches");
   // One Undo creates the refs of both steps again.
   if (again?.result.ok && app.lastUndo) app.lastUndo = { actions: [...first, ...app.lastUndo.actions], message: `Deleted ${branches.length + tags.length} branches and tags` };
@@ -307,11 +331,11 @@ export async function renameBranch(b: BranchInfo) {
 
 export async function addWorktree(at = "HEAD", atLabel = "HEAD") {
   const root = app.view?.root ?? "";
-  const r = await formDialog(`New worktree from ${atLabel}`, [
+  const r = await formDialog(`New Worktree: ${atLabel}`, [
     { key: "branch", label: "Branch", placeholder: "feature/in-worktree" },
-    { key: "newBranch", label: "Create this branch (clear to checkout an existing branch)", type: "checkbox", value: true },
+    { key: "newBranch", label: "New branch", type: "checkbox", value: true, info: "Create this branch. Clear it to checkout an existing branch." },
     { key: "path", label: "Folder", value: `${root}-worktree`, browse: inTauri ? () => pickFolder("Choose the Worktree Folder") : undefined },
-    { key: "open", label: "Open the worktree after it is created", type: "checkbox", value: false },
+    { key: "open", label: "Open when done", type: "checkbox", value: false, info: "Open the worktree after it is created." },
   ], "Create", "An empty branch name creates a worktree with a detached HEAD.");
   if (!r) return;
   const out = await runOp(

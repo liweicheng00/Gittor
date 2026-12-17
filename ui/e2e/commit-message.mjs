@@ -27,7 +27,7 @@ const within = async (what, fn, ms = 8000) => {
   }
   check(what, false);
 };
-const warnings = () => page.$$eval(".commit-warnings:not([hidden]) > div", (e) => e.map((x) => x.textContent));
+const warnings = () => page.$$eval(".commit-warnings:not([hidden]) .info-tip", (e) => e.flatMap((x) => x.title.split("\n")));
 
 await page.goto(`${process.env.GITTOR_E2E_URL ?? "http://127.0.0.1:5174"}/?repo=${encodeURIComponent(repo)}`);
 await page.waitForSelector(".log-row", { timeout: 30000 });
@@ -40,7 +40,7 @@ await page.click(".cl-header:has-text('Changes') .cl-check");
 if (!(await page.isChecked(".cl-header:has-text('Changes') .cl-check"))) await page.click(".cl-header:has-text('Changes') .cl-check");
 await page.click(".commit-message");
 await page.keyboard.press("Control+Enter");
-await within("the template alone asks first", async () => ((await page.textContent(".dialog").catch(() => "")) ?? "").includes("commit template"));
+await within("the template alone asks first", async () => ((await page.getAttribute(".dialog .info-tip", "title").catch(() => "")) ?? "").includes("commit template"));
 await page.click(".dialog-buttons button:has-text('Cancel')");
 
 // A long subject without a blank line gets two warnings.

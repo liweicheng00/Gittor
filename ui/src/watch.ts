@@ -6,7 +6,7 @@ import { refreshLocalDiff } from "./commit-flow";
 import { credentialDialog } from "./dialogs";
 import { userIsBusy } from "./interaction";
 import { type RefreshKind, RefreshScheduler } from "./refresh-scheduler";
-import { applyView, jumpToOid, loadLocalChanges, loadRefs, reloadView } from "./repo";
+import { applyView, jumpToOid, loadLocalChanges, loadRefs, loadReviews, reloadView } from "./repo";
 import { settings } from "./settings";
 import { authors, banner, filterBar, log, updateStatus } from "./shell";
 import { app } from "./state";
@@ -70,11 +70,16 @@ const scheduler = new RefreshScheduler({
 (window as unknown as { __gittorRefresh?: unknown }).__gittorRefresh = scheduler.stats;
 
 /** Asks for a load of what changed, from the counters of the watcher. */
-function onCounters(c: { repo: number; files: number }) {
+function onCounters(c: { repo: number; files: number; reviews?: number }) {
   if (!app.view || app.busy > 0 || !settings.autoRefresh) return;
   const before = app.watchSeen;
   app.watchSeen = c;
   if (!before) return;
+  // The backend counts only the review changes of another process, so the app never sees its own.
+  if ((c.reviews ?? 0) !== (before.reviews ?? 0)) {
+    void loadReviews();
+    notifyRepoChange("reviews");
+  }
   if (Date.now() < app.watchQuietUntil) {
     // The operation itself changed these files, but a file can also change on disk in this time. The
     // local changes load once more after the quiet time; that is cheap. Ref changes stay ignored here,
@@ -111,7 +116,7 @@ window.addEventListener("focus", () => {
   scheduler.request("files");
 });
 
-filterBar.onChange = () => void reloadView();
+filterBar.onChange = () => reloadView();
 filterBar.onJump = (q) => jumpToOid(q, true);
 log.onRowsLoaded = (rows) => {
   const before = authors.size;

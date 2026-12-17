@@ -2,7 +2,7 @@
 
 import { copySource } from "./copy";
 import type { Stash } from "./api";
-import { formatDate, h, icon } from "./dom";
+import { formatDate, h, icon, infoTip } from "./dom";
 
 export class StashPanel {
   readonly el: HTMLElement;
@@ -15,7 +15,7 @@ export class StashPanel {
   onRefresh: () => void = () => {};
 
   constructor() {
-    const stash = h("button", { class: "tb-button stash-all", title: "Stash all local changes" }, "Stash Changes…");
+    const stash = h("button", { class: "tb-button stash-all", title: "Stash Changes" }, "Stash Changes…");
     stash.addEventListener("click", () => this.onStashAll());
     const refresh = h("button", { class: "icon-button", title: "Refresh" }, icon("refresh"));
     refresh.addEventListener("click", () => this.onRefresh());
@@ -66,7 +66,7 @@ export class StashPanel {
 
   private render() {
     if (!this.stashes.length) {
-      this.list.replaceChildren(h("div", { class: "muted commit-empty" }, "There are no stashes. Stash local changes from here or from the Changes tab."));
+      this.list.replaceChildren(h("div", { class: "muted commit-empty" }, "No stashes", infoTip("There are no stashes. Stash local changes from here or from the Changes tab.")));
       return;
     }
     this.list.replaceChildren(

@@ -1,7 +1,7 @@
 // Opening repositories in tabs, loading the log and the refs, and moving in the log.
 
 import { pathLabels } from "./path-labels";
-import { api, type BranchInfo, inTauri, type LogFilter, openWindow, pickFolder, type WindowPlace, type RecentBranch, type RepoInfo, setRepoRoot, type Submodule, type ViewResult, type Worktree } from "./api";
+import { api, type BranchInfo, focusWindow, inTauri, type LogFilter, openWindow, pickFolder, type WindowPlace, type RecentBranch, type RepoInfo, setRepoRoot, type Submodule, type ViewResult, type Worktree } from "./api";
 import { showMenu } from "./context-menu";
 import { h, icon } from "./dom";
 import { emptyFilter } from "./filter-bar";
@@ -13,7 +13,7 @@ import { app } from "./state";
 import { showWorkspace } from "./welcome";
 import { formDialog } from "./dialogs";
 import { dragTab } from "./tab-drag";
-import { inOtherWindow, publishRoots, shownElsewhere } from "./window-roots";
+import { askToOpen, handleOpenRequests, inOtherWindow, projectOf, publishRoots, shownElsewhere, windowOfProject } from "./window-roots";
 import { toast } from "./notify";
 
 function viewSettings() {
@@ -37,6 +37,7 @@ export async function refreshTabInfo(root: string) {
   if (!info || !settings.tabs.includes(root)) return;
   const old = tabInfo.get(root);
   tabInfo.set(root, info);
+  projectOf.set(root, info.mainRoot ?? root);
   setRecentProject(root, info.mainRoot);
   // The tab bar draws again only when the tab changes: a new tab bar under the mouse loses a click.
   if (old?.mainRoot !== info.mainRoot || old?.branch !== info.branch) renderTabs();
@@ -72,9 +73,10 @@ export function renderTabs() {
       const info = tabInfo.get(root);
       // A linked worktree shows the worktree icon. Its tooltip names the main repository.
       const worktree = info?.mainRoot ?? null;
-      const label = worktree
-        ? [icon("worktree", "tab-icon"), h("span", { class: "tab-name" }, name)]
-        : [h("span", { class: "tab-name" }, name)];
+      // The folders above the name (for two folders with the same name) hide in the narrow layout.
+      const slash = name.lastIndexOf("/");
+      const nameEl = h("span", { class: "tab-name" }, slash > 0 ? h("span", { class: "tab-dir" }, name.slice(0, slash + 1)) : "", name.slice(slash + 1));
+      const label = worktree ? [icon("worktree", "tab-icon"), nameEl] : [nameEl];
       const title = [worktree ? `Worktree of ${worktree}` : "", info?.branch ? `Branch: ${info.branch}` : info ? "Detached HEAD" : "", root].filter(Boolean).join("\n");
       // Mod+W closes the active tab: its close button names the key.
       const close = h("button", { class: "tab-close", title: "Close the tab", "data-key-action": root === settings.activeTab ? "closeProject" : undefined }, icon("close"));
@@ -127,6 +129,7 @@ export async function openRepo(path: string) {
   const known = settings.tabs.find((t) => t === path);
   if (known && known === settings.activeTab && app.view) return;
   if (!known && (await inOtherWindow(path))) return;
+  if (!known && settings.windowPerProject && (await toProjectWindow(path))) return;
   saveTabState();
   const r = await task("Opening repository", () => api.open(path, { ...viewSettings(), filter: emptyFilter() }));
   if (!r) return;
@@ -134,6 +137,31 @@ export async function openRepo(path: string) {
   tabStates.delete(r.root);
   await showRepo(r, null);
 }
+
+/** Window per project: a repository of another project goes to the window of that project, or to a new
+ * window. It returns false when the repository belongs in this window. */
+async function toProjectWindow(path: string): Promise<boolean> {
+  if (!settings.tabs.length) return false;
+  const info = await api.repoInfo(path).catch(() => null);
+  if (!info) return false;
+  const project = info.mainRoot ?? info.root;
+  const first = settings.tabs[0];
+  if (!projectOf.has(first)) {
+    const own = await api.repoInfo(first).catch(() => null);
+    if (own) projectOf.set(first, own.mainRoot ?? own.root);
+  }
+  if ((projectOf.get(first) ?? first) === project) return false;
+  const owner = windowOfProject(project);
+  if (owner !== undefined) {
+    askToOpen(owner, info.root);
+    await focusWindow(owner).catch(() => {});
+    return true;
+  }
+  const at = { x: window.screenX + 40, y: window.screenY + 40, width: window.outerWidth, height: window.outerHeight };
+  await openWindow(info.root, at).catch((e) => toast(`The window did not open: ${String(e).replace(/^Error: /, "")}`, "error"));
+  return true;
+}
+handleOpenRequests((path) => void openRepo(path));
 
 /** Clone Repository: asks for the URL and the folder, clones, and opens the clone in a new tab. */
 export async function cloneRepo() {
@@ -296,6 +324,17 @@ export async function applyView(r: ViewResult, keepSelection: boolean, backgroun
   } else clearCompare();
 }
 
+/** Loads the state of the repository and the local changes, after an operation that changed only files.
+ * The log and the branches stay as they are. */
+export async function loadFileState() {
+  const root = app.view?.root;
+  app.repoState = await api.repoState().catch(() => app.repoState);
+  if (app.view?.root !== root) return;
+  banner.update(app.repoState);
+  updateStatus();
+  await loadLocalChanges();
+}
+
 /** Loads the branches, the worktrees and the local changes. `background`: after a change outside the app. */
 export async function loadRefs(background = false) {
   const [r, rec, wt, st] = await Promise.all([
@@ -419,6 +458,8 @@ export async function refresh() {
   if (r) {
     await applyView(r, true);
     await loadRefs();
+    // A tag can go to the remote outside the app (git push in a terminal): no local ref shows it.
+    void loadRemoteTags(app.remoteTags?.remote, true);
   }
 }
 
@@ -445,15 +486,27 @@ export async function loadRemoteTags(remote?: string, quiet = false) {
     name = remotes.includes("origin") ? "origin" : remotes[0];
   }
   if (!name) return showRemoteTags(null, null);
+  if (root) lastTagCheck.set(root, Date.now());
   try {
     const tags = await api.remoteTags(name, quiet);
     if (root) remoteTagsByRoot.set(root, { remote: name, names: tags });
     if (app.view?.root === root) showRemoteTags(name, tags);
   } catch {
-    // No network, or the remote refuses: no marks, and no message.
-    if (app.view?.root === root) showRemoteTags(null, null);
+    // No network, or the remote refuses: no message. A quiet check keeps the marks of the last answer.
+    if (app.view?.root === root && !quiet) showRemoteTags(null, null);
   }
 }
+
+/** The time of the last check of the remote tags of each repository. */
+const lastTagCheck = new Map<string, number>();
+
+// When the window gets the focus again, check the remote tags again, at most once a minute: a push of
+// a tag in a terminal changes no file that the watcher sees.
+window.addEventListener("focus", () => {
+  const root = app.view?.root;
+  if (!root || Date.now() - (lastTagCheck.get(root) ?? 0) < 60_000) return;
+  void loadRemoteTags(app.remoteTags?.remote, true);
+});
 
 /** The answer of the last check of the remote tags of each repository, so a switch of tabs asks no remote. */
 const remoteTagsByRoot = new Map<string, { remote: string; names: string[] }>();
@@ -480,7 +533,7 @@ export async function jumpToOid(oid: string, select: boolean, unlessChosen = fal
   const f = await api.find(oid);
   if (unlessChosen && chosen()) return false;
   if (f.row === null) {
-    if (f.oid) statusActivity.textContent = `Commit ${f.oid.slice(0, 8)} is hidden by the current filter.`;
+    if (f.oid) statusActivity.textContent = `${f.oid.slice(0, 8)} filtered out`;
     return false;
   }
   if (f.rowCount !== null && app.view) {

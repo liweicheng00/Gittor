@@ -228,6 +228,11 @@ impl Service {
         self.with_repo(|r| r.compare_refs(&args.left, &args.right).map_err(err))
     }
 
+    /// The files that conflict when `right` merges into `left`.
+    pub fn merge_conflicts(&self, args: CompareRefsArgs) -> Result<Vec<String>> {
+        self.with_repo(|r| Ok(r.merge_conflicts(&args.left, &args.right)))
+    }
+
     /// The reviews of the repository, for the Reviews tab.
     pub fn reviews(&self) -> Result<Vec<gittor_git::review::ReviewSummary>> {
         self.with_repo(|r| r.reviews().map_err(err))
@@ -244,9 +249,11 @@ impl Service {
             match edit {
                 ReviewEdit::Start { branch, base } => r.start_review(&branch, &base),
                 ReviewEdit::Remove { branch } => r.remove_review(&branch),
+                ReviewEdit::Archive { branch, archived } => r.archive_review(&branch, archived),
                 ReviewEdit::Viewed { branch, paths, viewed, commit } => r.set_viewed(&branch, &paths, viewed, commit.as_deref()),
                 ReviewEdit::Comment { branch, path, line, end_line, text, commit } => r.add_review_comment(&branch, &path, line, end_line, &text, commit.as_deref()),
                 ReviewEdit::DeleteComment { branch, id } => r.delete_review_comment(&branch, &id),
+                ReviewEdit::EditComment { branch, id, text } => r.edit_review_comment(&branch, &id, &text),
                 ReviewEdit::ResolveComment { branch, id, resolved } => r.resolve_review_comment(&branch, &id, resolved),
             }
             .map_err(err)

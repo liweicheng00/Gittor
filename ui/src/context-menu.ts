@@ -4,7 +4,7 @@ import { h } from "./dom";
 import { icon, type IconName } from "./icons";
 
 export type MenuItem =
-  | { label: string; action: () => void; disabled?: boolean; shortcut?: string; checked?: boolean; detail?: string; icon?: IconName; indent?: boolean }
+  | { label: string; action: () => void; disabled?: boolean; shortcut?: string; checked?: boolean; detail?: string; icon?: IconName; indent?: boolean; hint?: string }
   | { separator: true }
   | { header: string };
 
@@ -26,7 +26,7 @@ export function showMenu(x: number, y: number, items: MenuItem[]) {
     } else {
       const el = h(
         "button",
-        { class: "menu-item" + (item.indent ? " indent" : ""), role: "menuitem", disabled: item.disabled, title: item.detail ?? "" },
+        { class: "menu-item" + (item.indent ? " indent" : ""), role: "menuitem", disabled: item.disabled, title: item.hint ?? item.detail ?? "" },
         h("span", { class: "menu-check" }, item.icon ? icon(item.icon) : item.checked === undefined ? "" : item.checked ? "✓" : ""),
         h("span", { class: "menu-label" }, item.label, item.detail ? h("span", { class: "menu-detail" }, item.detail) : ""),
         h("span", { class: "menu-shortcut" }, item.shortcut ?? ""),

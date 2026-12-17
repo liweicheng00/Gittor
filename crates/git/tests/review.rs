@@ -69,6 +69,12 @@ fn review_shows_the_changes_of_the_branch() {
     assert_eq!((b.line, b.end_line), (1, 3), "a note on lines 1 to 3");
     let a = d.comment_list.iter().find(|c| c.path == "a.txt").unwrap();
     assert_eq!(a.end_line, 0, "a note on one line");
+    // Edit: a new text, the same lines. An empty text is refused.
+    repo.edit_review_comment("feature", &b.id, " Good, but name it well ").unwrap();
+    let d2 = repo.review("feature").unwrap();
+    let b2 = d2.comment_list.iter().find(|c| c.id == b.id).unwrap();
+    assert_eq!((b2.line, b2.end_line, b2.text.as_str()), (1, 3, "Good, but name it well"));
+    assert!(repo.edit_review_comment("feature", &b.id, " ").is_err());
     git(&dir, &["checkout", "-q", "feature"]);
     commit(&dir, "a.txt", "ONE\nTWO\nTHREE\n", "Change a once more");
     git(&dir, &["checkout", "-q", "main"]);
@@ -77,6 +83,17 @@ fn review_shows_the_changes_of_the_branch() {
     assert!(a.outdated);
     repo.delete_review_comment("feature", &a.id).unwrap();
     assert_eq!(repo.review("feature").unwrap().summary.comments, 1);
+
+    // Archive: the list keeps the review with its notes, but counts no files.
+    repo.archive_review("feature", true).unwrap();
+    let r = &repo.reviews().unwrap()[0];
+    assert!(r.archived && r.exists && !r.merged);
+    assert_eq!((r.files, r.comments), (0, 1));
+    assert_eq!(r.subject, "Change a once more");
+    assert_eq!(repo.review("feature").unwrap().summary.files, 2, "the review window still has the files");
+    repo.archive_review("feature", false).unwrap();
+    assert!(!repo.reviews().unwrap()[0].archived);
+    assert!(repo.archive_review("nothing", true).is_err());
 
     // The list, and a review of a branch that is gone.
     assert_eq!(repo.reviews().unwrap().len(), 1);

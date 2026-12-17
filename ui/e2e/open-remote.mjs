@@ -45,18 +45,18 @@ await within("the button opens the current branch", async () => (await last()) =
 // A local branch opens its tracked branch.
 await page.click(".sidebar .branch:has-text('feature/cli') >> nth=0", { button: "right" });
 await shot("or1-branch-menu");
-await page.click(".menu-item:has-text('Open origin/feature/cli in the Browser')");
+await page.click(".menu-item:has-text('Open in Browser')");
 await within("a branch opens its tracked branch", async () => (await last()) === "https://github.com/acme/demo/tree/feature/cli");
 
 // A commit.
 const oid = git("rev-parse", "HEAD");
 await page.click(`.log-row:has-text('${git("log", "-1", "--format=%s").slice(0, 20)}')`, { button: "right" });
-await page.click(".menu-item:has-text('Open Commit in the Browser')");
+await page.click(".menu-item:has-text('Open in Browser')");
 await within("a commit opens its page", async () => (await last()) === `https://github.com/acme/demo/commit/${oid}`);
 
 // The group of a remote opens the home page.
 await page.click(".group-header:has-text('Remote: origin')", { button: "right" });
-await page.click(".menu-item:has-text('Open origin in the Browser')");
+await page.click(".menu-item:has-text('Open in Browser')");
 await within("a remote opens its home page", async () => (await last()) === "https://github.com/acme/demo");
 
 // A remote on a local path has no web page.

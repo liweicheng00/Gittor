@@ -125,6 +125,34 @@ html.titlebar-tabs .tab { border-top: 2px solid transparent; }
 .right { display: grid; grid-template-columns: minmax(0, 1fr); }
 .vgrip { background: var(--border); cursor: col-resize; }
 .hgrip-row { background: var(--border); cursor: row-resize; }
+/* The medium and narrow layouts (layout-mode.ts, applyLayout in shell.ts). The grid places each part. */
+.workspace > .top { grid-row: 1; }
+.workspace > .hgrip-row { grid-row: 2; }
+.workspace > .diff { grid-row: 3; }
+.diff-back, .tb-more, .filter-more { display: none; }
+[data-layout="medium"] .right > :not(.details-panel), [data-layout="narrow"] .right > :not(.details-panel) { display: none; }
+[data-layout="medium"] .hcol.author, [data-layout="medium"] .log-row .author, [data-layout="medium"] .hcol.hash, [data-layout="medium"] .log-row .hash { display: none; }
+[data-layout="narrow"] .hcol.author, [data-layout="narrow"] .log-row .author, [data-layout="narrow"] .hcol.date, [data-layout="narrow"] .log-row .date, [data-layout="narrow"] .hcol.hash, [data-layout="narrow"] .log-row .hash { display: none; }
+[data-layout="medium"] .toolbar > .tb-repo { display: none; }
+[data-layout="narrow"] .leftpane { border-right: 0; }
+/* A project tab shows the folder name only: the folders above it take too much room. */
+[data-layout="narrow"] .tab-dir { display: none; }
+.lp-tab.lp-tab-log { order: -1; }
+[data-layout="narrow"] .toolbar { flex-wrap: wrap; }
+[data-layout="narrow"] .toolbar:not(.more-open) > :not(.tb-keep), [data-layout="narrow"] .toolbar > .spacer, [data-layout="narrow"] .toolbar > .tb-repo { display: none; }
+[data-layout="narrow"] .tb-more { display: inline-flex; margin-left: auto; }
+[data-layout="narrow"] .tb-branch-button { min-width: 0; max-width: max(64px, calc(100vw - 250px)); overflow: hidden; }
+[data-layout="narrow"] .statusbar .sb-left { display: none; }
+[data-layout="narrow"] .filter-more { display: inline-flex; }
+[data-layout="narrow"] .filter-bar:not(.show-all) > :not(.filter-text-box, .filter-more, .filter-clear, .filter-info) { display: none; }
+[data-layout="narrow"] .filter-bar.show-all .filter-more { color: var(--accent); }
+[data-layout="narrow"] .diff-toolbar { flex-wrap: wrap; height: auto; min-height: 30px; padding: 2px 8px; }
+[data-layout="narrow"] .diff-back { display: inline-flex; }
+[data-layout="narrow"] .diff-toolbar [data-key-action="hideDiff"], [data-layout="narrow"] .diff-option:has(input[data-key="sideBySide"]) { display: none; }
+[data-layout="narrow"] .settings-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 8px; }
+[data-layout="narrow"] .settings-nav { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--border); padding: 0 0 6px; }
+[data-layout="narrow"] .settings-page { white-space: nowrap; }
+[data-layout="narrow"] .merge-overlay { padding: 0; }
 .pane-title { display: flex; align-items: center; gap: 8px; padding: 0 8px; height: 28px; font-weight: 600; font-size: 12px; background: var(--panel); border-bottom: 1px solid var(--border); white-space: nowrap; }
 
 /* sidebar */
@@ -262,6 +290,12 @@ html.titlebar-tabs .tab { border-top: 2px solid transparent; }
 
 /* Markdown preview of the diff panel */
 .md-preview { overflow: auto; background: var(--bg); outline: none; }
+/* The find bar of the Markdown preview, at the top right as the find widget of Monaco. */
+.preview-find { position: absolute; top: 6px; right: 18px; z-index: 5; display: flex; align-items: center; gap: 4px; padding: 4px 6px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2); }
+.preview-find-input { width: 200px; padding: 2px 6px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg); color: var(--fg); }
+.preview-find-count { min-width: 64px; font-size: 11px; }
+::highlight(preview-find) { background-color: rgba(255, 200, 0, 0.35); }
+::highlight(preview-find-current) { background-color: rgba(255, 140, 0, 0.75); color: #000; }
 .md-cols { display: grid; gap: 0; min-height: 100%; }
 .md-cols-1 { grid-template-columns: minmax(0, 1fr); }
 .md-cols-2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
@@ -316,6 +350,9 @@ html.titlebar-tabs .tab { border-top: 2px solid transparent; }
 .overlay { position: fixed; inset: 0; z-index: 97; background: rgba(0, 0, 0, 0.3); display: flex; align-items: flex-start; justify-content: center; padding-top: 18vh; }
 .dialog { width: min(520px, calc(100vw - 32px)); background: var(--bg); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow); padding: 16px; display: flex; flex-direction: column; gap: 12px; }
 .dialog-title { font-weight: 600; font-size: 14px; }
+.info-tip { display: inline-flex; align-items: center; margin-left: 4px; color: var(--muted); cursor: help; vertical-align: middle; font-weight: normal; }
+.info-tip:hover, .info-tip:focus-visible { color: var(--accent); }
+.info-tip .icon { width: 13px; height: 13px; }
 .dialog-input { padding: 6px 8px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg); color: var(--fg); }
 .dialog-buttons { display: flex; justify-content: flex-end; gap: 8px; }
 .dialog-buttons button, .primary { padding: 4px 14px; border: 1px solid var(--border); border-radius: 5px; background: var(--bg); cursor: pointer; }
@@ -397,6 +434,18 @@ textarea.dialog-input { font-family: var(--mono, ui-monospace, monospace); font-
 
 /* branch switcher */
 .tb-branch-button { max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+/* Go to File: a search near the top of the window, as Search Everywhere of IntelliJ. */
+.file-finder-backdrop { position: fixed; inset: 0; z-index: 60; display: flex; justify-content: center; align-items: flex-start; padding-top: 12vh; }
+.file-finder { width: min(560px, calc(100vw - 32px)); display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); box-shadow: 0 8px 28px rgba(0, 0, 0, 0.28); overflow: hidden; }
+.file-finder-input { margin: 8px; padding: 6px 10px; font-size: 14px; border: 1px solid var(--border); border-radius: 5px; background: var(--bg); color: var(--fg); }
+.file-finder-list { max-height: 50vh; overflow: auto; padding-bottom: 6px; }
+.file-finder-row { display: flex; align-items: center; gap: 8px; padding: 3px 12px; white-space: nowrap; cursor: pointer; }
+.file-finder-row:hover { background: var(--hover); }
+.file-finder-row.selected { background: var(--select); }
+.file-finder-row img { width: 16px; height: 16px; flex: none; }
+.file-finder-name mark { background: transparent; color: var(--accent); font-weight: 700; }
+.file-finder-dir { overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
+.file-finder-empty { padding: 6px 12px; }
 .switcher { width: 340px; display: flex; flex-direction: column; padding: 6px 0 4px; }
 .switcher-search { margin: 0 8px 6px; padding: 5px 8px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg); color: var(--fg); }
 .switcher-new { margin: 0 4px 4px; padding: 4px 8px; text-align: left; border: 0; border-radius: 4px; background: transparent; color: var(--accent); cursor: pointer; }
@@ -451,6 +500,9 @@ textarea.dialog-input { font-family: var(--mono, ui-monospace, monospace); font-
 /* A modified file is blue, as in IntelliJ. */
 .files-name.status-text-M { color: var(--renamed); }
 .files-dir-hint { overflow: hidden; text-overflow: ellipsis; font-size: 11px; }
+/* The count of the open notes of a file or a folder, in the Files tab and the Compare window. */
+.files-notes { display: inline-flex; align-items: center; gap: 2px; margin-left: auto; padding-left: 6px; color: var(--muted); font-size: 11px; flex: none; }
+.files-notes .icon { width: 12px; height: 12px; }
 .leftpane > [hidden] { display: none !important; }
 .leftpane .sidebar > .pane-title { display: none; }
 /* The tabs sit on the color of the list under them, so they belong to the panel and not to the toolbar. */
@@ -492,6 +544,7 @@ textarea.dialog-input { font-family: var(--mono, ui-monospace, monospace); font-
 .commit-tree:focus .cl-file.active { background: var(--select-strong); }
 .status-\? , .status-text-\? { color: var(--muted) !important; }
 .status-U, .status-text-U { color: var(--deleted) !important; font-weight: 700; }
+.status-conflict, .status-text-conflict { color: var(--deleted) !important; font-weight: 700; }
 .commit-empty { padding: 12px; }
 .commit-bottom { display: flex; flex-direction: column; gap: 6px; padding: 6px; border-top: 1px solid var(--border); }
 .commit-message { resize: vertical; min-height: 64px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg); color: var(--fg); font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 12px; }
@@ -555,7 +608,14 @@ textarea.dialog-input { font-family: var(--mono, ui-monospace, monospace); font-
 .merge-sep { width: 1px; height: 18px; background: var(--border); margin: 0 6px; }
 .merge-status { color: var(--deleted); font-weight: 600; }
 .merge-status.done { color: var(--added); }
-.merge-titles, .merge-editors { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); }
+.three-way { display: flex; flex-direction: column; min-height: 0; min-width: 0; outline: none; }
+.three-way[hidden], .tw-body[hidden] { display: none; }
+.tw-body { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.tw-editors { flex: 1; min-height: 0; }
+.tw-editor { min-width: 0; min-height: 0; border-right: 1px solid var(--border); }
+.tw-editor:last-child { border-right: 0; }
+.tw-message { padding: 24px; text-align: center; }
+.merge-titles, .merge-editors, .tw-titles, .tw-editors { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); }
 .merge-editors { flex: 1; min-height: 0; }
 .merge-editor { min-width: 0; min-height: 0; border-right: 1px solid var(--border); }
 .merge-editor:last-child { border-right: 0; }
@@ -687,6 +747,11 @@ textarea.dialog-input { font-family: var(--mono, ui-monospace, monospace); font-
 .recent-item { display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; text-align: left; padding: 6px 10px; cursor: pointer; border-bottom: 1px solid var(--border); }
 .recent-item:last-child { border-bottom: 0; }
 .recent-item:hover { background: var(--hover); }
+.recent-item:focus { outline: none; background: var(--select); }
+.recent-item.current .recent-name::after { content: " · open"; color: var(--muted); font-weight: 400; }
+.welcome { position: relative; }
+.welcome-back { position: absolute; top: 12px; left: 12px; display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; color: var(--muted); font-size: 12px; cursor: pointer; padding: 4px 8px; border-radius: 4px; }
+.welcome-back:hover { color: var(--fg); background: var(--hover); }
 .recent-name { font-weight: 600; }
 .recent-path { grid-row: 2; color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .recent-item .icon-button { grid-row: 1 / span 2; grid-column: 2; align-self: center; }
@@ -747,6 +812,16 @@ textarea.dialog-input { font-family: var(--mono, ui-monospace, monospace); font-
 /* Favorite branches */
 .sidebar-search-row { display: flex; align-items: center; gap: 4px; }
 .sidebar-search-row .sidebar-search { flex: 1; min-width: 0; }
+/* A search field with a clear button (search-clear.ts). The box takes the margins of its field. */
+.search-box { position: relative; display: flex; align-items: center; flex: 1; min-width: 0; }
+.search-box > input { flex: 1; min-width: 0; margin: 0; padding-right: 22px; }
+.search-box > input::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
+.search-box:has(> .sidebar-search) { margin: 6px 8px; }
+.search-box:has(> .worktree-search) { margin: 6px 0 6px 8px; }
+.search-clear { position: absolute; right: 3px; display: flex; align-items: center; justify-content: center; width: 16px; height: 16px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--muted); cursor: pointer; }
+.search-clear:hover { background: var(--hover); color: var(--fg); }
+.search-clear[hidden] { display: none; }
+.search-clear .icon { width: 12px; height: 12px; }
 .fav-filter { margin-right: 8px; }
 .fav-filter.on { color: #d4a017; background: var(--select); }
 .fav-toggle { margin-left: auto; border: none; background: none; cursor: pointer; color: var(--muted); padding: 0 3px; visibility: hidden; font-size: 12px; }
@@ -766,7 +841,9 @@ textarea.dialog-input { font-family: var(--mono, ui-monospace, monospace); font-
 .compare-none { padding: 2px 8px 6px; display: block; }
 .compare-commit { grid-template-columns: 70px minmax(0, 1fr) auto auto; }
 .compare-files { flex: 1; border-right: none; }
-.compare-file { display: grid; grid-template-columns: auto minmax(0, auto) minmax(0, 1fr) auto; gap: 6px; align-items: center; }
+.compare-file { display: grid; grid-template-columns: auto minmax(0, auto) minmax(0, 1fr) auto auto; gap: 6px; align-items: center; }
+/* The cell of the note count stays in the grid without notes too, so the status keeps its column. */
+.compare-file .files-notes { margin-left: 0; padding-left: 0; }
 .compare-file .status-end { margin-left: 0; }
 .compare-dir { display: flex; gap: 6px; align-items: center; cursor: default; }
 .compare-tree-toggle { margin-left: auto; }
@@ -788,9 +865,14 @@ textarea.dialog-input { font-family: var(--mono, ui-monospace, monospace); font-
 .review-badge.merged { color: var(--muted); font-style: italic; }
 .review-badge.gone { color: var(--deleted); font-style: italic; }
 .review-finish { font-size: 11px; padding: 1px 8px; }
+.review-row.archived { opacity: 0.75; }
+.review-group { display: flex; align-items: center; gap: 4px; padding: 5px 8px; cursor: pointer; user-select: none; color: var(--muted); font-size: 11px; border-bottom: 1px solid var(--border); }
+.review-group:hover { background: var(--hover); }
 .review-progress { height: 3px; background: var(--border); border-radius: 2px; overflow: hidden; margin-top: 2px; }
 .review-progress-bar { height: 100%; background: var(--added); }
 .review-window .merge-header .review-switcher { max-width: 360px; }
+.review-window .merge-header .review-base { max-width: 240px; }
+.review-arrow { color: var(--muted); }
 .review-info { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .review-status { padding: 4px 12px; border-bottom: 1px solid var(--border); font-size: 12px; display: flex; gap: 10px; flex-wrap: wrap; }
 .review-commits { overflow: auto; min-height: 0; }
@@ -844,6 +926,11 @@ textarea.dialog-input { font-family: var(--mono, ui-monospace, monospace); font-
 .note-card:hover .note-card-text { max-height: none; }
 .note-card.draft { z-index: 2; border-left-color: var(--accent); }
 .note-card-input { width: 100%; box-sizing: border-box; margin-top: 4px; resize: vertical; font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--border); border-radius: 3px; padding: 4px; }
+/* The field that edits a note in place, on a card and in the list of notes. */
+.note-edit { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.note-edit-buttons { display: flex; align-items: center; gap: 6px; }
+.note-edit-hint { font-size: 11px; }
+.note-card-text { cursor: text; }
 .note-card-buttons { display: flex; align-items: center; gap: 4px; margin-top: 4px; }
 /* the field for a note on the whole file, under the list of notes */
 .review-file-note-form { display: flex; align-items: center; gap: 6px; padding: 6px 10px; color: var(--muted); border-top: 1px solid var(--border); }

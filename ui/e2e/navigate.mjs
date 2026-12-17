@@ -45,7 +45,7 @@ await within("main.rs of the initial commit shows", async () => (await diffTitle
 // Two places in the compare window.
 await page.click(".group-header:has-text('Local') ~ .branch:has-text('feature/cli') >> nth=0", { button: "right" });
 await page.waitForTimeout(400);
-await page.click(".menu-item:has-text('Compare Branches: main and feature/cli')");
+await page.click(".menu-item:has-text('Compare Branches…')");
 await page.waitForSelector(".compare-file");
 const first = await compareFile();
 await page.click(".compare-file >> nth=-1");

@@ -50,7 +50,7 @@ await page.click(local("fix/readme"));
 await page.click(local("main"), { modifiers: ["Control"] });
 await page.click(local("fix/readme"), { button: "right" });
 check("the menu is for the selection", ((await page.textContent(".menu")) ?? "").includes("2 selected"));
-await page.click(".menu-item:has-text('Show Only These in the Log')");
+await page.click(".menu-item:has-text('Show Only These')");
 await within("the log filter holds both branches", async () => (await page.$$eval(".sidebar .branch.filtered .branch-name", (els) => [...new Set(els.map((e) => e.textContent))].sort().join(","))) === "fix/readme,main");
 await page.click(".filter-bar .filter-x");
 
@@ -62,8 +62,8 @@ await page.click(`.branch-tag:has(.branch-name:text-is('try-1'))`, { modifiers: 
 check("Ctrl+click selects a tag too", (await selected()) === "old-1,old-2,try-1,wip");
 await page.click(local("wip"), { button: "right" });
 await shot("bm1-menu");
-await page.click(".menu-item:has-text('Delete 4 Branches and Tags')");
-await page.waitForSelector(".dialog:has-text('Delete 4 branches and tags')");
+await page.click(".menu-item:has-text('Delete Selected')");
+await page.waitForSelector(".dialog:has-text('Delete 4 Refs')");
 check("the question lists the refs", ((await page.textContent(".dialog .dialog-files")) ?? "").includes("branch wip") && ((await page.textContent(".dialog .dialog-files")) ?? "").includes("tag try-1"));
 await page.click(".dialog-buttons button:has-text('Delete')");
 await page.waitForSelector(".dialog:has-text('not merged')");

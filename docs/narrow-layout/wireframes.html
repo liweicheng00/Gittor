@@ -1,0 +1,263 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Narrow Wireframes</title>
+<style>
+:root { --ink:#333; --mute:#888; --line:#bbb; --soft:#eee; --hi:#dfe8f7; --acc:#3a6fd8; --note:#fff6cc; --add:#e3f3e1; --del:#f8e0e0; }
+* { box-sizing: border-box; }
+body { margin:0; padding:24px; background:#fafafa; font: 12px/1.35 system-ui, sans-serif; color:var(--ink); }
+.row { display:flex; gap:22px; align-items:flex-start; }
+.col { width:400px; }
+.cap { font-weight:600; font-size:13px; margin:0 0 6px; }
+.cap small { font-weight:400; color:var(--mute); }
+.frame { width:400px; height:640px; border:2px solid var(--ink); border-radius:6px; background:#fff; display:flex; flex-direction:column; overflow:hidden; position:relative; }
+.top { display:flex; align-items:center; gap:6px; height:30px; padding:0 8px; border-bottom:1px solid var(--line); }
+.top .b { border:1px solid var(--line); border-radius:4px; padding:1px 6px; }
+.top .sp { flex:1; }
+.tabs { display:flex; gap:2px; padding:4px 6px; border-bottom:1px solid var(--line); }
+.tabs span { padding:3px 9px; border-radius:4px; }
+.tabs .on { background:var(--hi); font-weight:600; }
+.pagebar { display:flex; align-items:center; gap:6px; height:30px; padding:0 8px; border-bottom:1px solid var(--line); background:var(--soft); }
+.pagebar b { flex:1; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.body { flex:1; overflow:hidden; padding:6px 8px; }
+.status { height:20px; border-top:1px solid var(--line); padding:2px 8px; color:var(--mute); font-size:11px; }
+.grp { color:var(--mute); margin:6px 0 2px; }
+.f { display:flex; align-items:center; gap:6px; padding:2px 0; }
+.f.sel { background:var(--hi); margin:0 -8px; padding:2px 8px; }
+.f .m { margin-left:auto; color:var(--acc); font-weight:600; }
+.box { width:11px; height:11px; border:1.5px solid var(--ink); border-radius:2px; display:inline-block; }
+.box.x { background:var(--ink); }
+.msg { border:1px solid var(--line); border-radius:4px; height:70px; padding:5px; color:var(--mute); margin-top:6px; }
+.btns { display:flex; gap:6px; margin-top:6px; align-items:center; }
+.btn { border:1px solid var(--line); border-radius:4px; padding:4px 8px; }
+.btn.pri { background:var(--acc); color:#fff; border-color:var(--acc); }
+.input { border:1px solid var(--line); border-radius:4px; padding:4px 6px; color:var(--mute); display:flex; gap:6px; }
+.input i { margin-left:auto; font-style:normal; }
+.lr { display:flex; align-items:center; gap:6px; height:22px; }
+.lr .g { width:34px; height:22px; position:relative; flex:none; }
+.lr .g::before { content:""; position:absolute; left:8px; top:0; bottom:0; border-left:2px solid #999; }
+.lr .g::after { content:""; position:absolute; left:4px; top:7px; width:8px; height:8px; border-radius:50%; background:#777; }
+.lr .g.br::before { left:8px; } .lr .g.br { background: linear-gradient(#0000,#0000); }
+.lr .g.side::after { left:18px; }
+.tag { border:1px solid var(--line); border-radius:3px; padding:0 4px; font-size:10px; color:var(--mute); }
+.lr.sel { background:var(--hi); margin:0 -8px; padding:0 8px; }
+.code { font: 11px/16px ui-monospace, monospace; }
+.code div { white-space:pre; padding-left:4px; }
+.code .d { background:var(--del); } .code .a { background:var(--add); }
+.code .n { color:var(--mute); display:inline-block; width:22px; }
+.card { background:var(--note); border:1px solid #e0c96a; border-radius:4px; padding:5px 6px; margin:3px 0 3px 26px; max-width:calc(100% - 30px); font: 11px/1.3 system-ui, sans-serif; white-space:normal; }
+.kv { display:grid; grid-template-columns:52px 1fr; gap:2px 6px; margin:4px 0; }
+.kv span:nth-child(odd) { color:var(--mute); }
+.menu { position:absolute; right:6px; top:28px; width:190px; background:#fff; border:1.5px solid var(--ink); border-radius:5px; box-shadow:0 3px 10px #0003; padding:4px 0; }
+.menu div { padding:3px 10px; }
+.menu hr { border:0; border-top:1px solid var(--line); margin:3px 0; }
+.dim { position:absolute; inset:0; background:#0001; }
+.call { display:inline-flex; align-items:center; justify-content:center; width:16px; height:16px; border-radius:50%; background:#e2553a; color:#fff; font-size:10px; font-weight:700; flex:none; }
+.legend { margin-top:8px; font-size:11.5px; color:#444; }
+.legend p { margin:3px 0; display:flex; gap:6px; align-items:flex-start; }
+.arrow { align-self:center; font-size:22px; color:var(--mute); margin:0 -12px; }
+h1 { font-size:16px; margin:0 0 4px; } .sub { color:var(--mute); margin:0 0 16px; }
+.section { margin-bottom:30px; }
+.wide { width:760px; }
+.wide .frame { width:760px; height:420px; }
+.cols { display:grid; grid-template-columns: 230px 1fr; flex:1; overflow:hidden; }
+.cols > div { border-right:1px solid var(--line); padding:6px 8px; overflow:hidden; }
+.itabs { display:flex; gap:4px; padding:5px 8px; border-bottom:1px solid var(--line); }
+.it { position:relative; width:36px; height:28px; border-radius:5px; display:flex; align-items:center; justify-content:center; font-size:15px; color:#555; }
+.it.on { background:var(--ink); color:#fff; }
+.it .bd { position:absolute; top:-3px; right:-3px; background:var(--acc); color:#fff; border-radius:8px; font-size:9px; padding:0 4px; line-height:13px; }
+.it.new { outline:1.5px dashed #e2553a; outline-offset:1px; }
+.split { border-top:3px double var(--line); padding:6px 8px; background:#fcfcfc; }
+.split .t { color:var(--mute); font-weight:600; margin-bottom:4px; }
+</style></head><body>
+<h1>Gittor as a side panel: wireframes at 400 px (main of 2026-11-19)</h1>
+<p class="sub">One column. The icon tabs of today stay, with a new Log tab (dashed). The Files tab does not show. The diff opens as a page over the tab. The commit info shows under the log; there is no list of changed files. Red numbers mark the parts that the panel must keep.<br>Tab icons: ☰ Log (new) · ⑂ Branches · ± Changes (badge: count) · ⧉ Worktrees · ▣ Stash · ✎ Reviews. The active tab is a filled block, as today.</p>
+
+<div class="section"><div class="row">
+
+<div class="col">
+<p class="cap">1 · Changes tab <small>default view</small></p>
+<div class="frame">
+  <div class="top"><span class="call">1</span><span class="b">⇣</span><span class="b">⇡ 2</span><b>demo</b><span class="b">⑂ agent/fix ▾</span><span class="sp"></span><span class="b">⋯</span></div>
+  <div class="itabs"><span class="it new" title="Log">☰</span><span class="it" title="Branches">⑂</span><span class="it on" title="Changes">±<span class="bd">5</span></span><span class="it" title="Worktrees">⧉</span><span class="it" title="Stash">▣</span><span class="it" title="Reviews">✎</span></div>
+  <div class="body">
+    <div class="f" style="color:var(--mute)">⟳ ↶ ＋ ⧉ <span style="margin-left:auto">☰ ⇕ ⇲</span></div>
+    <div class="grp">▸ .ignore · 0</div>
+    <div class="grp">▾ <span class="box x"></span> Changes · 4</div>
+    <div class="f sel"><span class="box x"></span> arith.rs <span class="m">M</span></div>
+    <div class="f"><span class="box x"></span> main.rs <span class="tag">2 notes</span><span class="m">M</span></div>
+    <div class="f"><span class="box x"></span> README.md <span class="m">M</span></div>
+    <div class="f"><span class="box x"></span> sub.rs <span class="m" style="color:green">A</span></div>
+    <div class="grp">▸ <span class="box"></span> Unversioned Files · 1</div>
+    <div style="height:200px"></div>
+    <div class="f"><span class="call">2</span><span style="color:var(--mute)">Commit message</span></div>
+    <div class="msg">Fix overflow in add</div>
+    <div class="btns"><span class="box"></span> Amend <span class="box"></span> Sign-off <span style="margin-left:auto"></span><span class="btn pri">Commit</span><span class="btn">and Push…</span></div>
+  </div>
+  <div class="status">4 files checked · 14 commits</div>
+</div>
+<div class="legend">
+  <p><span class="call">1</span>Top bar: Update, Push (with the count), branch switcher, menu ⋯. Open and Refresh are icons today; they go into ⋯.</p>
+  <p><span class="call">2</span>The commit box stays at the bottom. The list scrolls above it.</p>
+</div>
+</div>
+
+<div class="arrow">→</div>
+
+<div class="col">
+<p class="cap">2 · Diff page <small>a click on a changed file</small></p>
+<div class="frame">
+  <div class="top"><span class="b">⇣</span><span class="b">⇡ 2</span><b>demo</b><span class="b">⑂ agent/fix ▾</span><span class="sp"></span><span class="b">⋯</span></div>
+  <div class="pagebar"><span class="call">3</span>←<b>arith.rs</b><span>↑ ↓</span><span>⇤ ⇥</span><span>⋯</span></div>
+  <div class="body code">
+    <div><span class="n">1</span>pub fn add(a: i32, b: i32) -&gt; i32 {</div>
+    <div class="d"><span class="n">2</span>    a.wrapping_add(b)</div>
+    <div class="a"><span class="n">2</span>    a.saturating_add(b)</div>
+    <div class="card"><span class="call" style="display:inline-flex">4</span> <b>Note</b> · Why saturate here? Overflow should be an error. <u>Resolve</u></div>
+    <div><span class="n">3</span>}</div>
+    <div><span class="n">4</span></div>
+    <div><span class="n">5</span>pub fn sub(a: i32, b: i32) -&gt; i32 {</div>
+    <div class="d"><span class="n">6</span>    a - b</div>
+    <div class="a"><span class="n">6</span>    a.wrapping_sub(b)</div>
+    <div><span class="n">7</span>}</div>
+  </div>
+  <div class="pagebar" style="border-top:1px solid var(--line);border-bottom:0"><span style="color:var(--mute)">2 / 4 files</span><span style="flex:1"></span><span class="btn">Roll back</span></div>
+  <div class="status">+2 −2 · 2 changes</div>
+</div>
+<div class="legend">
+  <p><span class="call">3</span>Back (also Escape, which hides the diff panel today, and the mouse button Back), file name, previous/next change and file. Annotate and options go to ⋯.</p>
+  <p><span class="call">4</span>Inline diff only. A note card goes under its line, not at the right.</p>
+</div>
+</div>
+
+<div class="col">
+<p class="cap">3 · Log tab <small>the commit info under the log</small></p>
+<div class="frame">
+  <div class="top"><span class="b">⇣</span><span class="b">⇡ 2</span><b>demo</b><span class="b">⑂ agent/fix ▾</span><span class="sp"></span><span class="b">⋯</span></div>
+  <div class="itabs"><span class="it on new" title="Log">☰</span><span class="it" title="Branches">⑂</span><span class="it" title="Changes">±<span class="bd">5</span></span><span class="it" title="Worktrees">⧉</span><span class="it" title="Stash">▣</span><span class="it" title="Reviews">✎</span></div>
+  <div class="body" style="flex:none;height:330px">
+    <div class="f"><span class="call">5</span><div class="input" style="flex:1">Text or hash <i>.* Aa</i></div><span class="btn">⚲ 1</span></div>
+    <div style="height:4px"></div>
+    <div class="lr"><span class="g"></span><span class="tag">agent/fix</span> Add a CLI entry point</div>
+    <div class="lr"><span class="g"></span>Print arguments one per line</div>
+    <div class="lr"><span class="g"></span><span class="tag">main</span> <b>Add a binary logo</b></div>
+    <div class="lr"><span class="g side"></span>Document the build</div>
+    <div class="lr sel"><span class="g"></span>Rename math to arith</div>
+    <div class="lr"><span class="g"></span>Merge branch 'feature/parser'</div>
+    <div class="lr"><span class="g side"></span>Parser: split on commas</div>
+    <div class="lr"><span class="g"></span>Greet the world</div>
+    <div class="lr"><span class="g"></span><span class="tag">v0.1.0</span> Add math module</div>
+    <div class="lr"><span class="g"></span>Initial commit</div>
+  </div>
+  <div class="split" style="flex:1">
+    <div class="t"><span class="call" style="display:inline-flex">6</span> Commit Details <span style="float:right;font-weight:400">⇕ drag</span></div>
+    <b>Rename math to arith and use wrapping add</b>
+    <div class="kv"><span>Hash</span><span>4f9e13c1 ⧉</span><span>Author</span><span>Ada Lovelace</span><span>Date</span><span>2026-11-11 10:00</span><span>Parent</span><span style="color:var(--acc)">2da1556b</span><span>Branches</span><span><span class="tag">main</span> <span class="tag">agent/fix</span></span></div>
+    <div style="color:var(--mute)">The message body shows here, and scrolls.</div>
+  </div>
+  <div class="status">14 commits</div>
+</div>
+<div class="legend">
+  <p><span class="call">5</span>The text filter stays. Branch, user, path and date go behind ⚲ (the number shows the active filters). Graph and subject only.</p>
+  <p><span class="call">6</span>The Commit Details of today, under the log. No list of changed files. The context menu of a row keeps all commit actions.</p>
+</div>
+</div>
+
+</div></div>
+
+<div class="section"><div class="row">
+
+<div class="col">
+<p class="cap">4 · Branches tab</p>
+<div class="frame">
+  <div class="top"><span class="b">⇣</span><span class="b">⇡ 2</span><b>demo</b><span class="b">⑂ agent/fix ▾</span><span class="sp"></span><span class="b">⋯</span></div>
+  <div class="itabs"><span class="it new" title="Log">☰</span><span class="it on" title="Branches">⑂</span><span class="it" title="Changes">±<span class="bd">5</span></span><span class="it" title="Worktrees">⧉</span><span class="it" title="Stash">▣</span><span class="it" title="Reviews">✎</span></div>
+  <div class="body">
+    <div class="f"><div class="input" style="flex:1">Search branches and tags</div><span>☆</span></div>
+    <div class="f" style="margin-top:4px"><span class="tag">HEAD</span> <b>agent/fix</b></div>
+    <div class="grp">▾ Recent · 3</div>
+    <div class="f">⑂ agent/fix <span style="color:green">↑2</span></div>
+    <div class="f">⑂ feature/cli <span style="color:green">↑1</span></div>
+    <div class="f">⑂ fix/readme</div>
+    <div class="grp">▾ Local · 5</div>
+    <div class="f">⑂ main <span style="color:#c33">↓1</span> <span style="margin-left:auto">★</span></div>
+    <div class="f">⑂ agent/fix</div>
+    <div class="f">⑂ feature/cli</div>
+    <div class="grp">▸ Stale · 2</div>
+    <div class="grp">▸ Remote: origin · 4</div>
+    <div class="grp">▸ Tags · 2</div>
+    <div style="height:90px"></div>
+    <div class="f"><span class="call">7</span><span style="color:var(--mute)">The tree of today, at the full width of the panel. Row buttons show on hover only.</span></div>
+  </div>
+  <div class="status">14 commits</div>
+</div>
+<div class="legend"><p><span class="call">7</span>No change of content. A click on a branch can select its commit in the Log tab, with the info of frame 3.</p></div>
+</div>
+
+<div class="col">
+<p class="cap">5 · Worktrees tab</p>
+<div class="frame">
+  <div class="top"><span class="b">⇣</span><span class="b">⇡ 2</span><b>demo</b><span class="b">⑂ agent/fix ▾</span><span class="sp"></span><span class="b">⋯</span></div>
+  <div class="itabs"><span class="it new" title="Log">☰</span><span class="it" title="Branches">⑂</span><span class="it" title="Changes">±<span class="bd">5</span></span><span class="it on" title="Worktrees">⧉</span><span class="it" title="Stash">▣</span><span class="it" title="Reviews">✎</span></div>
+  <div class="body">
+    <div class="f"><div class="input" style="flex:1">Search worktrees</div><span>☆</span><span>＋</span></div>
+    <div class="f sel" style="margin-top:4px">▣ <b>demo</b> <span class="tag">agent/fix</span> <span class="m" style="color:var(--mute)">this</span></div>
+    <div class="f">▣ demo-agent2 <span class="tag">agent/ui</span> <span class="m" style="color:var(--mute)">3 changes</span></div>
+    <div class="f">▣ demo-review <span class="tag">main</span></div>
+    <div style="height:300px"></div>
+    <div class="f"><span class="call">8</span><span style="color:var(--mute)">A click opens the worktree in this panel. In an embed the host can also give the worktree.</span></div>
+  </div>
+  <div class="status">14 commits</div>
+</div>
+<div class="legend"><p><span class="call">8</span>The Worktrees tab of today. An agent often works in its own worktree, so this tab stays.</p></div>
+</div>
+
+<div class="col">
+<p class="cap">6 · Menu ⋯ <small>rare actions</small></p>
+<div class="frame">
+  <div class="top"><span class="b">⇣</span><span class="b">⇡ 2</span><b>demo</b><span class="b">⑂ agent/fix ▾</span><span class="sp"></span><span class="b" style="background:var(--hi)">⋯</span></div>
+  <div class="itabs"><span class="it new" title="Log">☰</span><span class="it" title="Branches">⑂</span><span class="it on" title="Changes">±<span class="bd">5</span></span><span class="it" title="Worktrees">⧉</span><span class="it" title="Stash">▣</span><span class="it" title="Reviews">✎</span></div>
+  <div class="body" style="color:#ccc"><div class="f"><span class="box"></span> arith.rs</div><div class="f"><span class="box"></span> main.rs</div></div>
+  <div class="dim"></div>
+  <div class="menu">
+    <div>Refresh</div><div>Fetch ▸</div><div>Local History</div><hr>
+    <div>Compare Branches…</div><div>Open in Editor</div><div>Open in Terminal</div><div>Open on the Web</div><hr>
+    <div>View ▸</div><div>Settings…</div>
+  </div>
+  <div class="status">&nbsp;</div>
+</div>
+<div class="legend"><p><span class="call">9</span>Everything that is not a main task. Stash and Reviews stay as icon tabs: six icons fit at 320 px. Open, Theme and the project tabs do not show in an embed.</p></div>
+</div>
+
+</div></div>
+
+<div class="section">
+<p class="cap">7 · From 640 to 948 px (here 760 px) <small>two columns: the left pane of today without Files, and the log with the commit info under it</small></p>
+<div class="wide"><div class="frame">
+  <div class="top"><span class="b">⇣ Update</span><span class="b">⇡ Push 2</span><b>demo</b><span class="b">⑂ agent/fix ▾</span><span class="sp"></span><span class="b">⋯</span></div>
+  <div class="cols">
+    <div>
+      <div style="margin:-6px -8px 6px"><div class="itabs"><span class="it" title="Branches">⑂</span><span class="it on" title="Changes">±<span class="bd">5</span></span><span class="it" title="Worktrees">⧉</span><span class="it" title="Stash">▣</span><span class="it" title="Reviews">✎</span></div></div>
+      <div class="f sel"><span class="box x"></span> arith.rs <span class="m">M</span></div>
+      <div class="f"><span class="box x"></span> main.rs <span class="m">M</span></div>
+      <div class="f"><span class="box x"></span> README.md <span class="m">M</span></div>
+      <div class="f"><span class="box x"></span> sub.rs <span class="m">A</span></div>
+      <div style="height:110px"></div>
+      <div class="msg" style="height:56px">Commit message</div>
+      <div class="btns"><span class="btn pri">Commit</span><span class="btn">and Push…</span></div>
+    </div>
+    <div style="border-right:0;display:flex;flex-direction:column;padding:0">
+      <div style="padding:6px 8px;flex:1">
+      <div class="f"><div class="input" style="flex:1">Text or hash</div><span class="btn">⚲</span></div>
+      <div class="lr"><span class="g"></span>Add a CLI entry point <span style="margin-left:auto;color:var(--mute)">Ada · 2d</span></div>
+      <div class="lr sel"><span class="g"></span>Add a binary logo <span style="margin-left:auto;color:var(--mute)">Ada · 2d</span></div>
+      <div class="lr"><span class="g side"></span>Document the build <span style="margin-left:auto;color:var(--mute)">Linus · 3d</span></div>
+      <div class="lr"><span class="g"></span>Rename math to arith <span style="margin-left:auto;color:var(--mute)">Ada · 8d</span></div>
+      </div>
+      <div class="split" style="height:140px"><div class="t">Commit Details</div><b>Add a binary logo</b><div class="kv"><span>Hash</span><span>26f9e933 ⧉</span><span>Author</span><span>Ada Lovelace · 2026-11-13</span></div></div>
+    </div>
+  </div>
+  <div class="status">4 files checked · 14 commits</div>
+</div></div>
+<div class="legend" style="width:760px"><p>The left pane keeps its icon tabs, without Files. The log shows the subject and a short author and date; the commit info is under it. A click on a file opens the diff page (2) over the right column.</p></div>
+</div>
+
+</body></html>

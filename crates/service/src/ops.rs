@@ -71,6 +71,8 @@ pub enum Op {
     },
     Rollback { paths: Vec<String> },
     AddFiles { paths: Vec<String> },
+    /// `git rm --cached`: the files leave the index and stay on disk.
+    UntrackFiles { paths: Vec<String> },
     DeleteUnversioned { paths: Vec<String> },
     /// `rev` pushes only up to that commit of the branch (Push All up to Here).
     Push { branch: String, remote: String, remote_branch: String, #[serde(default)] force: bool, #[serde(default)] set_upstream: bool, #[serde(default)] tags: bool, #[serde(default)] rev: Option<String> },
@@ -232,7 +234,7 @@ impl UndoPlan {
 
 impl Service {
     /// Runs a write operation, then reloads commits and refs. A failed operation still reloads,
-    /// because git can stop halfway (for example at a conflict).
+    /// because git can stop halfway (for example at a conflict). An operation on files only gives no view.
     pub fn run_op(&self, op: Op) -> Result<OpOutcome> {
         let (root, history) = self.with(|s| Ok((s.repo.root.clone(), s.history.clone())))?;
         let repo = Repo::open(&root).map_err(err)?;
@@ -258,6 +260,18 @@ impl Service {
                 | Op::Undo { .. }
                 | Op::Update { .. }
                 | Op::FinishReview { .. }
+        );
+        // Operations that change only files of the working tree or the index. They keep the commits and
+        // the refs, so the commit graph does not load again.
+        let files_only = matches!(
+            op,
+            Op::WriteFile { .. }
+                | Op::RollbackHunks { .. }
+                | Op::Rollback { .. }
+                | Op::AddFiles { .. }
+                | Op::UntrackFiles { .. }
+                | Op::DeleteUnversioned { .. }
+                | Op::RevertLocalHistory { .. }
         );
         let result = match op {
             Op::Checkout { target, kind } => repo.checkout(&target, &kind),
@@ -303,6 +317,7 @@ impl Service {
             }
             Op::Rollback { paths } => repo.rollback(&paths),
             Op::AddFiles { paths } => repo.add_files(&paths),
+            Op::UntrackFiles { paths } => repo.untrack_files(&paths),
             Op::DeleteUnversioned { paths } => repo.delete_unversioned(&paths),
             Op::Push { branch, remote, remote_branch, force, set_upstream, tags, rev } => {
                 repo.push_rev(&branch, rev.as_deref(), &remote, &remote_branch, force, set_upstream, tags)
@@ -347,8 +362,13 @@ impl Service {
         if result.ok && result.undo.is_empty() {
             result.undo = plan.actions(&repo, pre_head.clone(), pre_branch);
         }
-        let view = self.refresh_at(&root)?;
-        let head = view.head_oid.clone();
+        let (view, head) = if files_only {
+            (None, repo.resolve("HEAD"))
+        } else {
+            let view = self.refresh_at(&root)?;
+            let head = view.head_oid.clone();
+            (Some(view), head)
+        };
         let stale_submodules = if moves_head && head != pre_head {
             repo.submodules()
                 .unwrap_or_default()

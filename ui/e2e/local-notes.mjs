@@ -68,11 +68,38 @@ await compareOf("main.rs");
 await addNote(2, "Ask the agent to log this");
 await shot("ln1-note");
 
+// A double click on the text of a card edits the note; Mod+Enter keeps the new text.
+await page.dblclick(`${win} .note-card:has-text('Ask the agent') .note-card-text`);
+await page.waitForSelector(`${win} .note-card.editing textarea`);
+check("the field has the text of the note", (await page.inputValue(`${win} .note-card.editing textarea`)) === "Ask the agent to log this");
+await page.fill(`${win} .note-card.editing textarea`, "Ask the agent to log this now");
+await page.press(`${win} .note-card.editing textarea`, "Control+Enter");
+await within("the card shows the new text", async () => (await cards()).some((t) => t.includes("log this now")));
+await shot("ln1b-edited");
+// The edit button of the list edits it too; Escape keeps the old text.
+await page.click(`${win} .review-note:has-text('log this now') .review-note-edit`);
+await page.waitForSelector(`${win} .review-notes-list .note-edit textarea`);
+await page.fill(`${win} .review-notes-list .note-edit textarea`, "Something else");
+await page.press(`${win} .review-notes-list .note-edit textarea`, "Escape");
+await within("Escape keeps the old text", async () => ((await page.textContent(`${win} .review-notes-list`)) ?? "").includes("log this now"));
+await page.click(`${win} .review-note:has-text('log this now') .review-note-edit`);
+await page.fill(`${win} .review-notes-list .note-edit textarea`, "Ask the agent to log this");
+await page.click(`${win} .review-notes-list .note-edit-save`);
+await within("Save in the list keeps the new text", async () => (await cards()).some((t) => t.includes("log this")) && !(await cards()).some((t) => t.includes("now")));
+
 // A note on another file of the window.
 await page.click(`${win} .compare-file:has-text('arith.rs')`);
 await page.waitForFunction((w) => document.querySelector(`${w} .diff-title`)?.textContent?.includes("arith.rs"), win);
 await page.waitForSelector(`${modified} .view-line`);
 await addNote(1, "Check the overflow");
+// The list of the window shows the count of the open notes of each file.
+const badge = (file) => page.textContent(`${win} .compare-file:has-text('${file}') .files-notes`).catch(() => null);
+await within("the file list counts the notes of each file", async () => (await badge("arith.rs"))?.trim() === "1" && (await badge("main.rs"))?.trim() === "1");
+const oneLine = await page.$eval(`${win} .compare-file:has-text('arith.rs')`, (row) => {
+  const top = (sel) => Math.round(row.querySelector(sel).getBoundingClientRect().top);
+  return Math.abs(top(".status-end") - top(".rebase-subject")) < 4 && Math.abs(top(".files-notes") - top(".rebase-subject")) < 4;
+});
+check("the count and the status stay on the line of the file name", oneLine);
 
 // The right side on a branch: these are no local changes, so no notes.
 await page.selectOption(`${win} .compare-select >> nth=1`, "feature/cli");
@@ -82,14 +109,15 @@ await page.waitForTimeout(500);
 check("a branch on the right side has no notes", (await cards()).length === 0 && (await chips()).length === 0);
 await closeCompare();
 
-// The button of the Changes tab copies the open notes of all files.
+// Copy All Notes of the Compare window copies the open notes of all files of the window, by file.
 await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
 const clipboard = () => page.evaluate(() => navigator.clipboard.readText());
-await page.click(".commit-copy-notes");
-await within("the button copies the notes of all files, by file", async () =>
-  (await clipboard()) === "arith.rs:1\nCheck the overflow\n\nmain.rs:2\nAsk the agent to log this");
+check("the Changes tab has no Copy All Notes button", (await page.$(".commit-copy-notes")) === null);
 await compareOf("main.rs");
 await within("main.rs shows its note again", async () => (await cards()).some((t) => t.includes("Ask the agent")));
+await page.click(`${win} .compare-copy-notes`);
+await within("the button copies the notes of all files, by file", async () =>
+  (await clipboard()) === "arith.rs:1\nCheck the overflow\n\nmain.rs:2\nAsk the agent to log this");
 
 // Resolve: only the icon stays at the line.
 await page.click(`${win} .note-card:has-text('Ask the agent') .note-card-resolve`);
@@ -99,9 +127,9 @@ await page.click(`${win} .note-chip`);
 await within("a click on the icon shows the note", async () => (await cards()).some((t) => t.includes("resolved")));
 await page.click(`${win} .note-card .note-card-fold`);
 await within("the fold button shows the icon again", async () => (await cards()).length === 0 && (await chips()).length === 1);
-await closeCompare();
-await page.click(".commit-copy-notes");
+await page.click(`${win} .compare-copy-notes`);
 await within("the button leaves out the resolved note", async () => (await clipboard()) === "arith.rs:1\nCheck the overflow");
+await closeCompare();
 
 // The note stays after a reload, while the file is the same.
 await page.reload();
@@ -112,7 +140,7 @@ await compareOf("main.rs");
 await within("the note stays after a reload", async () => (await chips()).length === 1);
 
 // The list of the notes under the diff: Copy All, and a note on the whole file.
-await within("the window lists the notes of the file", async () => ((await page.textContent(`${win} .review-notes-title`).catch(() => "")) ?? "").includes("Notes in main.rs"));
+await within("the window lists the notes of the file", async () => ((await page.textContent(`${win} .review-notes-title`).catch(() => "")) ?? "").includes("Notes: main.rs"));
 check("the list has the resolved note on line 2", (await page.$$(`${win} .review-note.resolved`)).length === 1);
 await page.fill(`${win} .review-file-note-input`, "Split this file");
 await page.press(`${win} .review-file-note-input`, "Enter");

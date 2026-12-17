@@ -35,6 +35,19 @@ const within = async (what, fn, ms = 8000) => {
 
 await page.goto(`${process.env.GITTOR_E2E_URL ?? "http://127.0.0.1:5174"}/?repo=${encodeURIComponent(repo)}`);
 await page.waitForSelector(".log-row", { timeout: 30000 });
+// Mod+O shows the page of the projects over the repository. Escape and Back show the repository again.
+await page.keyboard.press("Control+o");
+await within("Mod+O shows the page of the projects", async () => (await page.isVisible(".welcome-card")) && !(await page.isVisible(".log-row >> nth=0")));
+check("the open project is marked in the list", (await page.$(".recent-item.current")) !== null);
+check("the first project has the focus", await page.evaluate(() => document.activeElement?.classList.contains("recent-item")));
+await shot("cp0-projects");
+await page.keyboard.press("Escape");
+await within("Escape shows the repository again", async () => !(await page.isVisible(".welcome-card")) && (await page.isVisible(".log-row >> nth=0")));
+await page.keyboard.press("Control+o");
+await page.click(".welcome-back");
+await within("Back shows the repository again", async () => (await page.isVisible(".log-row >> nth=0")));
+// Mod+O twice: the second press opens the folder picker (a path dialog in a browser).
+await page.keyboard.press("Control+o");
 await page.keyboard.press("Control+o");
 await page.fill(".dialog-input", second);
 await page.keyboard.press("Enter");

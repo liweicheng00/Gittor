@@ -4,7 +4,7 @@
 
 import { api, type PlanAction, type RewriteCheck, type RewriteRange, type StepCheck } from "./api";
 import { messageDialog } from "./dialogs";
-import { copyText, h } from "./dom";
+import { copyText, h, infoTip } from "./dom";
 import { toast } from "./notify";
 import { runOp } from "./operations";
 import { dragRow } from "./rebase-drag";
@@ -27,7 +27,7 @@ const STATUS_TEXT: Record<StepCheck["status"], string> = {
   conflict: "✕ conflict",
   empty: "empty",
   dropped: "dropped",
-  afterConflict: "? after a conflict",
+  afterConflict: "? blocked",
 };
 
 /** Opens the editor for a range and runs the chosen plan. */
@@ -48,7 +48,7 @@ export function openRebaseEditor(range: RewriteRange, repoPath: string, branch: 
   const error = h("div", { class: "dialog-error" });
   const summary = h("div", { class: "rebase-summary" });
   const runBtn = h("button", { class: "primary" }, "Run Rebase") as HTMLButtonElement;
-  const copyBtn = h("button", {}, "Copy for an Agent") as HTMLButtonElement;
+  const copyBtn = h("button", {}, "Copy for Agent") as HTMLButtonElement;
   const resetBtn = h("button", {}, "Reset Plan") as HTMLButtonElement;
   const cancelBtn = h("button", {}, "Cancel") as HTMLButtonElement;
   const spinner = h("span", { class: "rebase-checking" }, "");
@@ -79,7 +79,7 @@ export function openRebaseEditor(range: RewriteRange, repoPath: string, branch: 
             },
           });
         });
-        const select = h("select", { class: "rebase-action", title: "The action for this commit" }, ...ACTIONS.map(([v, label]) => h("option", { value: v, selected: v === l.action }, label))) as HTMLSelectElement;
+        const select = h("select", { class: "rebase-action", title: "Action" }, ...ACTIONS.map(([v, label]) => h("option", { value: v, selected: v === l.action }, label))) as HTMLSelectElement;
         select.addEventListener("change", () => void changeAction(i, select.value as PlanAction));
         const step = stepOf(l.oid);
         const status = l.action === "drop" ? "dropped" : (step?.status ?? "");
@@ -121,23 +121,24 @@ export function openRebaseEditor(range: RewriteRange, repoPath: string, branch: 
       return;
     }
     const rows: HTMLElement[] = [];
-    const line = (cls: string, text: string) => rows.push(h("div", { class: `rebase-sum ${cls}` }, text));
+    // A short text on the screen; the full text is in the info icon.
+    const line = (cls: string, text: string, info: string) => rows.push(h("div", { class: `rebase-sum ${cls}` }, text, infoTip(info)));
     const conflicts = check.steps.filter((s) => s.status === "conflict");
     if (conflicts.length) {
       const files = [...new Set(conflicts.flatMap((s) => s.conflicts.map((c) => c.path)))];
-      line("bad", `✕ ${conflicts.length} step(s) have a conflict: ${files.join(", ")}.`);
+      line("bad", `✕ ${conflicts.length} conflicts`, `${conflicts.length} step(s) have a conflict: ${files.join(", ")}.`);
     }
-    if (check.blockingFiles.length) line("bad", `✕ Local changes would be lost: ${check.blockingFiles.join(", ")}. Commit or stash them first.`);
-    for (const r of check.remotes) line("warn", `⚠ ${r.commits} commit(s) are on ${r.name}. After Run you must force-push.`);
-    for (const r of check.otherRefs) line("warn", `⚠ The branch or tag ${r} keeps the old commits.`);
-    if (check.changedFiles.length) line("warn", `⚠ The files at the end differ from now: ${check.changedFiles.join(", ")}.`);
-    if (!conflicts.length && !check.blockingFiles.length) line("ok", "✓ No conflict. The rebase runs in memory.");
+    if (check.blockingFiles.length) line("bad", "✕ Local changes", `Local changes would be lost: ${check.blockingFiles.join(", ")}. Commit or stash them first.`);
+    for (const r of check.remotes) line("warn", `⚠ Pushed to ${r.name}`, `${r.commits} commit(s) are on ${r.name}. After Run you must force-push.`);
+    for (const r of check.otherRefs) line("warn", `⚠ ${r} keeps old`, `The branch or tag ${r} keeps the old commits.`);
+    if (check.changedFiles.length) line("warn", "⚠ Files differ", `The files at the end differ from now: ${check.changedFiles.join(", ")}.`);
+    if (!conflicts.length && !check.blockingFiles.length) line("ok", "✓ No conflict", "No conflict. The rebase runs in memory.");
     summary.replaceChildren(...rows);
 
     const err = planError(lines);
     const blocked = !!err || check.blockingFiles.length > 0;
     const hasConflict = conflicts.length > 0;
-    runBtn.textContent = hasConflict ? "Run and Stop at the Conflict" : "Run Rebase";
+    runBtn.textContent = hasConflict ? "Run to Conflict" : "Run Rebase";
     runBtn.disabled = blocked;
     runBtn.classList.toggle("danger", hasConflict);
   };
@@ -186,7 +187,7 @@ export function openRebaseEditor(range: RewriteRange, repoPath: string, branch: 
       // The fixup members add no text; the head and the squash members do.
       const text = g.filter((i, n) => n === 0 || oldest[i].action === "squash").map((i) => oldest[i].message).join("\n\n");
       const of = joined.length > 1 ? ` (${k + 1} of ${joined.length})` : "";
-      const m = await messageDialog(`Message of the squashed commit${of}`, text, "Squash", `${g.length} commits become one commit. Edit the message, then Squash.`);
+      const m = await messageDialog(`Squash Message${of}`, text, "Squash", `${g.length} commits become one commit. Edit the message, then Squash.`);
       if (!m) return false;
       // Store on the head line (newest-first index).
       const headOid = oldest[g[0]].oid;
@@ -255,12 +256,10 @@ export function openRebaseEditor(range: RewriteRange, repoPath: string, branch: 
   const noteText =
     "The top row is the newest commit. Drag a row to reorder it; drop it on a commit to squash, or hold Alt for a fixup. The check runs in memory and changes nothing until you Run.";
   const autoText = squashes ? ` Autosquash: ${squashes} fixup! or squash! commit(s) moved next to their commits.` : "";
-  const note = h("p", { class: "dialog-note" }, noteText + autoText);
   const dialog = h(
     "div",
     { class: "dialog wide rebase-dialog", role: "dialog", "aria-modal": "true", "aria-label": "Interactive rebase" },
-    h("div", { class: "dialog-title" }, `Interactively rebase ${range.entries.length} commits`),
-    note,
+    h("div", { class: "dialog-title" }, `Rebase ${range.entries.length} Commits`, infoTip(noteText + autoText)),
     error,
     list,
     summary,

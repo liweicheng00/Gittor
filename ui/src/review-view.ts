@@ -7,11 +7,12 @@ import { branchButton, type PickerSection } from "./branch-picker";
 import { onRepoChange, registerWindow } from "./windows";
 import type { Change, FileContent, ReviewComment, ReviewDetail, ReviewEdit, ReviewSummary, RevSpec } from "./api";
 import { statusName } from "./changes-panel";
-import { copyText, dragResize, formatDate, h, icon, rowSplitter, twisty } from "./dom";
+import { copyText, dragResize, formatDate, h, icon, infoTip, rowSplitter, twisty } from "./dom";
 import { fileIcon } from "./file-icon";
 import { buildTree, treeOrder, walkTree } from "./file-tree";
 import { sharedDiff } from "./history-view";
-import { formatNote } from "./note-format";
+import { formatNote, formatNotes } from "./note-format";
+import { toast } from "./notify";
 import { NotesPanel } from "./notes-panel";
 import { showMenu } from "./context-menu";
 import { save, settings } from "./settings";
@@ -36,6 +37,10 @@ export interface ReviewCallbacks {
   fetch: (branch: string) => Promise<void>;
   /** Starts a review of a branch: the dialog asks for its base. */
   start: (branch: string) => void;
+  /** The branches that can be the base of a review of `branch`, in groups. */
+  bases: (branch: string) => PickerSection[];
+  /** Changes the base (the target branch) of a review. */
+  setBase: (branch: string, base: string) => Promise<void>;
   /** Opens the Interactive Rebase editor for the commits of the branch from `oldest` to its tip. */
   rebase: (branch: string, oldest: string) => void;
 }
@@ -68,7 +73,7 @@ export async function openReview(branch: string, cb: ReviewCallbacks, path?: str
     "review-switcher",
     () => [
       ["Reviews", cb.list().map((r) => ({ value: r.branch, label: `${r.branch} → ${r.base}`, current: r.branch === current, detail: cb.authorOf(r.branch) }))],
-      ...cb.branches().map(([title, items]): PickerSection => [`Start a Review: ${title}`, items]),
+      ...cb.branches().map(([title, items]): PickerSection => [`New Review: ${title}`, items]),
     ],
     (b) => {
       if (b === current) return;
@@ -80,10 +85,20 @@ export async function openReview(branch: string, cb: ReviewCallbacks, path?: str
   );
   const switcher = switcherBtn.el;
   switcher.title = "Switch to another review, or start one";
+  // The base (the target branch) of the review. A pick changes it, and the review loads again.
+  const baseBtn = branchButton(
+    "review-base",
+    () => cb.bases(current).map(([title, items]): PickerSection => [title, items.map((i) => ({ ...i, current: i.value === baseOf() }))]),
+    (b) => {
+      if (b === baseOf()) return;
+      void cb.setBase(current, b).then(load, (e) => toast(String(e).replace(/^Error: /, ""), "error"));
+    },
+  );
+  baseBtn.el.title = "Target branch";
   const info = h("span", { class: "muted-inline review-info" });
   const finishBtn = h("button", { class: "tb-button primary review-merge" }, "Merge…");
   const closeBtn = h("button", { class: "tb-button" }, "Close");
-  const ideBtn = h("button", { class: "tb-button tb-icon review-ide", title: "Open the repository in the editor of Settings › Editor, at the file of the review", "data-key-action": "openProjectInEditor" }, icon("ide"));
+  const ideBtn = h("button", { class: "tb-button tb-icon review-ide", title: "Open in IDE", "data-key-action": "openProjectInEditor" }, icon("ide"));
   ideBtn.addEventListener("click", () => cb.openInIde());
   const status = h("div", { class: "review-status" });
   const commitsEl = h("div", { class: "review-commits" });
@@ -98,6 +113,14 @@ export async function openReview(branch: string, cb: ReviewCallbacks, path?: str
     selected = keep ? rows.findIndex((r) => r.path === keep) : -1;
     renderFiles();
   });
+  // Copy All Notes: the open notes of all files of the review, in the commit or the changes that show.
+  const copyAllBtn = h("button", { class: "icon-button review-copy-notes", title: "Copy All Notes" }, icon("copy"));
+  copyAllBtn.addEventListener("click", () => {
+    const open = (detail?.commentList ?? []).filter((c) => !c.resolved && (c.commit ?? null) === scopeCommit());
+    if (!open.length) return void toast("The review has no open notes.", "info");
+    const paths = [...new Set(open.map((n) => n.path))].sort();
+    void copyText(paths.map((p) => formatNotes(p, open.filter((n) => n.path === p))).join("\n\n"));
+  });
   const filesEl = h("div", { class: "history-list review-files", tabIndex: 0 });
   copySource(filesEl, () => rows[selected] && repoPath(rows[selected].path));
   // The notes of the file under the diff, with Copy All and the field for a note on the whole file.
@@ -105,7 +128,7 @@ export async function openReview(branch: string, cb: ReviewCallbacks, path?: str
   const side = h("div", { class: "compare-side" });
   const sideGrip = rowSplitter(side, commitsEl, () => settings.reviewCommitsHeight, (px) => (settings.reviewCommitsHeight = px), save);
   // Interactive Rebase of the commits of the review: all of them, or from a commit (its menu).
-  const rebaseBtn = h("button", { class: "tb-button review-rebase", title: "Interactively rebase the commits of the review" }, "Rebase…");
+  const rebaseBtn = h("button", { class: "tb-button review-rebase", title: "Interactive Rebase" }, "Rebase…");
   rebaseBtn.addEventListener("click", () => {
     const oldest = detail?.commitList.at(-1)?.oid;
     if (oldest) cb.rebase(current, oldest);
@@ -117,7 +140,7 @@ export async function openReview(branch: string, cb: ReviewCallbacks, path?: str
   const win = h(
     "div",
     { class: "history-window review-window", role: "dialog", "aria-label": "Review" },
-    h("div", { class: "merge-header compare-header" }, h("b", {}, "Review"), switcher, info, h("span", { class: "spacer" }), ideBtn, finishBtn, closeBtn),
+    h("div", { class: "merge-header compare-header" }, h("b", {}, "Review"), switcher, h("span", { class: "review-arrow", "aria-label": "into" }, "→"), baseBtn.el, info, h("span", { class: "spacer" }), ideBtn, finishBtn, closeBtn),
     status,
     body,
   );
@@ -151,7 +174,7 @@ export async function openReview(branch: string, cb: ReviewCallbacks, path?: str
   const onKey = (e: KeyboardEvent) => {
     if (document.querySelector(".overlay")) return;
     // The text field of a new note handles its keys: Esc cancels the note, and does not close the window.
-    if ((e.target as HTMLElement | null)?.closest?.(".note-card, .review-file-note-input")) return;
+    if ((e.target as HTMLElement | null)?.closest?.(".note-card, .note-edit, .review-file-note-input")) return;
     if (e.key === "Escape") {
       e.preventDefault();
       close();
@@ -172,9 +195,10 @@ export async function openReview(branch: string, cb: ReviewCallbacks, path?: str
   d.onNextFile = () => void select(Math.min(rows.length - 1, selected + 1));
   d.onPrevFile = () => void select(Math.max(0, selected - 1));
 
+  const baseOf = () => cb.list().find((r) => r.branch === current)?.base ?? detail?.summary.base ?? "";
   const fillSwitcher = () => {
-    const base = cb.list().find((r) => r.branch === current)?.base ?? detail?.summary.base ?? "";
-    switcherBtn.set(base ? `${current} → ${base}` : current);
+    switcherBtn.set(current);
+    baseBtn.set(baseOf());
   };
 
   const revs = (): { l: RevSpec; r: RevSpec } | null => {
@@ -199,11 +223,12 @@ export async function openReview(branch: string, cb: ReviewCallbacks, path?: str
     const s = detail.summary;
     info.textContent = ` ${s.commits} commit(s) · ${s.files} file(s) · ${s.viewed}/${s.files} viewed · ${s.comments} note(s)`;
     const parts: (Node | string)[] = [];
-    if (s.merged) parts.push(h("span", { class: "review-ok" }, `✓ ${s.base} has all the commits of ${s.branch}.`));
-    else if (!s.exists) parts.push(h("span", { class: "danger-text" }, `${s.branch} or ${s.base} does not exist any more.`));
-    else if (s.conflicts.length) parts.push(h("span", { class: "danger-text" }, icon("warning"), ` ${s.conflicts.length} file(s) conflict with ${s.base}: ${s.conflicts.join(", ")}`));
-    else parts.push(h("span", { class: "review-ok" }, `✓ No conflicts with ${s.base}.`));
-    if (s.behind) parts.push(h("span", { class: "muted-inline" }, ` ${s.base} has ${s.behind} commit(s) that ${s.branch} does not have.`));
+    if (s.merged) parts.push(h("span", { class: "review-ok" }, "✓ Merged", infoTip(`✓ ${s.base} has all the commits of ${s.branch}.`)));
+    else if (!s.exists) parts.push(h("span", { class: "danger-text" }, "Branch missing", infoTip(`${s.branch} or ${s.base} does not exist any more.`)));
+    else if (s.conflicts.length)
+      parts.push(h("span", { class: "danger-text" }, icon("warning"), ` ${s.conflicts.length} conflict${s.conflicts.length === 1 ? "" : "s"}`, infoTip(`${s.conflicts.length} file(s) conflict with ${s.base}: ${s.conflicts.join(", ")}`)));
+    else parts.push(h("span", { class: "review-ok" }, "✓ No conflicts"));
+    if (s.behind) parts.push(h("span", { class: "muted-inline" }, ` ${s.behind} behind`, infoTip(`${s.base} has ${s.behind} commit(s) that ${s.branch} does not have.`)));
     status.replaceChildren(...parts);
     finishBtn.disabled = !s.exists || s.merged || s.baseIsRemote;
     finishBtn.title = s.baseIsRemote ? `${s.base} is a remote branch. Merge needs a local base` : "";
@@ -222,6 +247,7 @@ export async function openReview(branch: string, cb: ReviewCallbacks, path?: str
     }
     filesTitle.replaceChildren(
       ...parts2,
+      copyAllBtn,
       treeBtn,
       h("div", { class: "review-progress" }, h("div", { class: "review-progress-bar", style: { width: `${total ? Math.round((seen / total) * 100) : 0}%` } })),
     );
@@ -236,7 +262,7 @@ export async function openReview(branch: string, cb: ReviewCallbacks, path?: str
       const p = progressOf(c.oid);
       const done = !!p && p.files > 0 && p.viewed.length >= p.files;
       // The box marks all files of the commit as viewed, or as not viewed.
-      const box = h("input", { type: "checkbox", class: "review-viewed", checked: done, disabled: !p?.files, title: "Viewed: all files of this commit" });
+      const box = h("input", { type: "checkbox", class: "review-viewed", checked: done, disabled: !p?.files, title: "Viewed" });
       box.indeterminate = !!p && p.viewed.length > 0 && !done;
       box.addEventListener("mousedown", (e) => e.stopPropagation());
       box.addEventListener("change", () => void setCommitViewed(c.oid, box.checked));
@@ -247,7 +273,7 @@ export async function openReview(branch: string, cb: ReviewCallbacks, path?: str
         h("code", { class: "rebase-hash" }, c.oid.slice(0, 8)),
         h("span", { class: "rebase-subject" }, c.subject),
         p?.comments ? h("span", { class: "review-file-notes", title: `${p.comments} note(s)` }, icon("note"), ` ${p.comments}`) : "",
-        h("span", { class: "review-commit-progress", title: "Viewed files of the commit" }, p ? `${p.viewed.length}/${p.files}` : ""),
+        h("span", { class: "review-commit-progress", title: "Viewed Files" }, p ? `${p.viewed.length}/${p.files}` : ""),
         h("span", { class: "rebase-author" }, formatDate(c.time)),
       );
       row.addEventListener("mousedown", () => setScope(c.oid));
@@ -258,8 +284,8 @@ export async function openReview(branch: string, cb: ReviewCallbacks, path?: str
       row.addEventListener("contextmenu", (e) => {
         e.preventDefault();
         showMenu(e.clientX, e.clientY, [
-          { label: "Interactively Rebase from Here…", action: () => cb.rebase(current, c.oid) },
-          { label: "Show in the Log", action: () => { close(); cb.showInLog(c.oid); } },
+          { label: "Interactive Rebase…", action: () => cb.rebase(current, c.oid) },
+          { label: "Show in Log", action: () => { close(); cb.showInLog(c.oid); } },
         ]);
       });
       return row;
@@ -272,6 +298,8 @@ export async function openReview(branch: string, cb: ReviewCallbacks, path?: str
 
   const fileRow = (f: Row, i: number, depth: number, withDir: boolean) => {
     const slash = f.path.lastIndexOf("/");
+    // A file that conflicts when the branch merges into the base shows C.
+    const conflict = !!detail?.summary.conflicts.includes(f.path);
     const box = h("input", { type: "checkbox", class: "review-viewed", checked: !!f.viewed, title: "Viewed (Space)" });
     box.addEventListener("mousedown", (e) => e.stopPropagation());
     box.addEventListener("change", () => void setViewed(f, box.checked));
@@ -281,14 +309,18 @@ export async function openReview(branch: string, cb: ReviewCallbacks, path?: str
         class: "history-row review-file" + (i === selected ? " selected" : "") + (f.viewed ? " viewed" : ""),
         "data-index": i,
         title: f.oldPath ? `${f.oldPath} → ${f.path}` : f.path,
-        style: { paddingLeft: `${8 + depth * 14}px` },
+        // In the tree, the box of a file is under the boxes of the folders at its level: 18 px is the arrow
+        // of a folder (12 px) and the gap after it (6 px).
+        style: { paddingLeft: `${withDir ? 8 : 8 + depth * 20 + 18}px` },
       },
       box,
       fileIcon(f.path),
-      h("span", { class: `rebase-subject status-text-${f.status}` }, f.path.slice(slash + 1)),
+      h("span", { class: `rebase-subject ${conflict ? "status-text-conflict" : `status-text-${f.status}`}` }, f.path.slice(slash + 1)),
       h("span", { class: "rebase-author" }, withDir && slash > 0 ? f.path.slice(0, slash) : ""),
       f.comments ? h("span", { class: "review-file-notes", title: `${f.comments} note(s)` }, icon("note"), ` ${f.comments}`) : h("span", {}),
-      h("span", { class: `status status-end status-${f.status}`, title: statusName(f.status) }, f.status),
+      conflict
+        ? h("span", { class: "status status-end status-conflict", title: `Conflicts with ${detail?.summary.base}` }, "C")
+        : h("span", { class: `status status-end status-${f.status}`, title: statusName(f.status) }, f.status),
     );
     row.addEventListener("mousedown", () => void select(i));
     return row;
@@ -306,14 +338,14 @@ export async function openReview(branch: string, cb: ReviewCallbacks, path?: str
     walkTree(tree, collapsed, {
       dir: (label, full, depth, open, count, viewed, files) => {
         // The box of a folder marks all of its files as viewed, or as not viewed.
-        const box = h("input", { type: "checkbox", class: "review-viewed", checked: count > 0 && viewed === count, title: "Viewed: all files in this folder" });
+        const box = h("input", { type: "checkbox", class: "review-viewed", checked: count > 0 && viewed === count, title: "Viewed" });
         box.indeterminate = viewed > 0 && viewed < count;
         box.addEventListener("mousedown", (e) => e.stopPropagation());
         box.addEventListener("click", (e) => e.stopPropagation());
         box.addEventListener("change", () => void setViewedMany(files.map((i) => rows[i]), box.checked));
         const row = h(
           "div",
-          { class: "history-row review-dir" + (count && viewed === count ? " viewed" : ""), style: { paddingLeft: `${8 + depth * 14}px` }, title: full },
+          { class: "history-row review-dir" + (count && viewed === count ? " viewed" : ""), style: { paddingLeft: `${8 + depth * 20}px` }, title: full },
           twisty(open),
           box,
           h("span", { class: "dir-name" }, label),
@@ -340,6 +372,11 @@ export async function openReview(branch: string, cb: ReviewCallbacks, path?: str
     await cb.edit({ action: "deleteComment", branch: current, id });
     await reload();
   };
+  const editNote = async (id: string, text: string) => {
+    if (!text.trim()) return;
+    await cb.edit({ action: "editComment", branch: current, id, text: text.trim() });
+    await reload();
+  };
   const addNote = async (line: number, endLine: number, text: string) => {
     const f = rows[selected];
     if (!f || !text.trim()) return;
@@ -354,11 +391,12 @@ export async function openReview(branch: string, cb: ReviewCallbacks, path?: str
     const handlers = {
       add: addNote,
       remove: deleteNote,
+      edit: editNote,
       resolve: resolveNote,
       copy: (n: { line: number; endLine: number; text: string }) => void copyText(formatNote(f.path, n)),
       reveal: (line: number) => d.revealLine(line),
     };
-    notes.set(f.path, list, handlers, scope === "all" ? `Notes in ${f.path}` : `Notes in ${f.path} of ${scope.slice(0, 8)}`);
+    notes.set(f.path, list, handlers, `Notes: ${f.path}`);
     // A note on a line: only on a file that the branch has. A deleted file takes notes on the whole file.
     d.setNotes(list, f.status === "D" ? null : handlers);
   };
@@ -444,7 +482,7 @@ export async function openReview(branch: string, cb: ReviewCallbacks, path?: str
       renderNotes();
     } else if (rows.length) await select(0);
     else {
-      d.message(detail.summary.exists ? "The branch has no changes from the merge base." : "");
+      d.message(detail.summary.exists ? "No changes" : "", "", detail.summary.exists ? "The branch has no changes from the merge base." : undefined);
       renderNotes();
     }
   };
@@ -454,7 +492,23 @@ export async function openReview(branch: string, cb: ReviewCallbacks, path?: str
   // commit that is gone (after a rebase) leaves its scope for All changes.
   const stopWatching = onRepoChange((change) => {
     if (change === "repo") void refreshFromOutside();
+    else if (change === "reviews") void notesFromOutside();
   });
+  /** Notes or viewed files changed outside the app, for example by `gittor review note`. */
+  const notesFromOutside = async () => {
+    if (!detail) return;
+    const sig = (r: ReviewDetail) => JSON.stringify([r.commentList, r.fileList, r.commitProgress, r.summary.base]);
+    let next;
+    try {
+      next = await cb.load(current);
+    } catch {
+      return;
+    }
+    if (sig(next) === sig(detail)) return;
+    const keep = rows[selected]?.path;
+    detail = next;
+    await showFiles(keep);
+  };
   const refreshFromOutside = async () => {
     if (!detail) return;
     const before = `${detail.head} ${detail.baseOid}`;

@@ -6,7 +6,7 @@ import { visit } from "./nav";
 import { registerWindow } from "./windows";
 import type { Blame, FileContent, HistoryEntry, RevSpec } from "./api";
 import { DiffView } from "./diff-view";
-import { dragResize, formatDate, h } from "./dom";
+import { dragResize, formatDate, h, infoTip } from "./dom";
 
 export interface HistoryCallbacks {
   load: (path: string) => Promise<HistoryEntry[]>;
@@ -42,7 +42,7 @@ export async function openHistory(path: string, cb: HistoryCallbacks, oid?: stri
     close();
     cb.showInLog(entries[selected].oid);
   };
-  const logBtn = h("button", { class: "tb-button", title: "Select the commit in the log and close" }, "Show in Log");
+  const logBtn = h("button", { class: "tb-button", title: "Show in Log" }, "Show in Log");
   logBtn.addEventListener("click", jump);
   const closeBtn = h("button", { class: "tb-button" }, "Close");
   closeBtn.addEventListener("click", close);
@@ -130,7 +130,8 @@ export async function openHistory(path: string, cb: HistoryCallbacks, oid?: stri
     d.message("");
     return;
   }
-  count.textContent = `${entries.length} commit${entries.length === 1 ? "" : "s"}${entries.length >= 5000 ? " (the newest 5000)" : ""}`;
+  const n = `${entries.length} commit${entries.length === 1 ? "" : "s"}`;
+  count.replaceChildren(n, entries.length >= 5000 ? infoTip(`${n} (the newest 5000)`) : "");
   list.replaceChildren(
     ...entries.map((e, i) => {
       const row = h(
@@ -147,7 +148,7 @@ export async function openHistory(path: string, cb: HistoryCallbacks, oid?: stri
       return row;
     }),
   );
-  if (!entries.length) d.message("The file has no commits.");
+  if (!entries.length) d.message("No commits");
   else void select(Math.max(0, oid ? entries.findIndex((e) => e.oid === oid) : 0));
   list.focus();
 }

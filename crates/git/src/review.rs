@@ -63,6 +63,9 @@ struct Stored {
     /// Finish merged the branch. The branch can be gone then.
     #[serde(default)]
     finished: bool,
+    /// The user put the review away. The list shows it in the Archived group.
+    #[serde(default)]
+    archived: bool,
 }
 
 /// A review in the list.
@@ -93,6 +96,9 @@ pub struct ReviewSummary {
     /// The subject and the time of the last commit of the branch.
     pub subject: String,
     pub time: i64,
+    /// The user put the review away. The list does not count the files, the commits and the conflicts
+    /// of an archived review.
+    pub archived: bool,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -157,6 +163,26 @@ fn now() -> i64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
 }
 
+/// A hash of each reviews file that this process wrote last, by path. The watcher compares it with the
+/// file, so it reports only the changes of another process, for example the command line.
+static WRITTEN: std::sync::Mutex<Option<HashMap<PathBuf, u64>>> = std::sync::Mutex::new(None);
+
+fn hash_of(bytes: &[u8]) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    bytes.hash(&mut h);
+    h.finish()
+}
+
+/// True when the reviews file of the common git dir is not the file that this process wrote or saw last.
+/// Each call remembers the file, so one change gives one true.
+pub fn reviews_changed_outside(common_dir: &std::path::Path) -> bool {
+    let file = crate::app_dir(common_dir).join("reviews.json");
+    let h = hash_of(&std::fs::read(&file).unwrap_or_default());
+    let mut map = WRITTEN.lock().unwrap();
+    map.get_or_insert_with(HashMap::new).insert(file, h) != Some(h)
+}
+
 fn text(b: Vec<u8>) -> String {
     String::from_utf8_lossy(&b).trim().to_string()
 }
@@ -178,6 +204,7 @@ impl Repo {
         let json = serde_json::to_vec_pretty(all).map_err(|e| GitError(e.to_string()))?;
         // Write a new file, then rename it, so a crash never leaves half a file.
         let tmp = file.with_extension("json.tmp");
+        WRITTEN.lock().unwrap().get_or_insert_with(HashMap::new).insert(file.clone(), hash_of(&json));
         std::fs::write(&tmp, json).map_err(|e| GitError(e.to_string()))?;
         std::fs::rename(&tmp, &file).map_err(|e| GitError(e.to_string()))
     }
@@ -226,6 +253,43 @@ impl Repo {
         self.save_reviews(&all)
     }
 
+    /// Puts a review in the Archived group, or takes it out. The notes and the viewed files stay.
+    pub fn archive_review(&self, branch: &str, archived: bool) -> Result<()> {
+        self.edit_review(branch, |r| {
+            r.archived = archived;
+            Ok(())
+        })
+    }
+
+    /// The summary of an archived review, without the files, the commits and the conflicts.
+    fn archived_summary(&self, s: &Stored) -> ReviewSummary {
+        let head = self.review_oid(&s.branch);
+        let base = self.review_oid(&s.base);
+        let tip = head.as_ref().and_then(|h| self.git(&["show", "-s", "--format=%s%x00%ct", h]).map(text).ok()).unwrap_or_default();
+        let (subject, time) = tip.split_once('\0').unwrap_or((&tip, "0"));
+        let merged = match (&head, &base) {
+            (Some(h), Some(b)) => self.git(&["merge-base", "--is-ancestor", h, b]).is_ok(),
+            _ => s.finished,
+        };
+        ReviewSummary {
+            branch: s.branch.clone(),
+            base: s.base.clone(),
+            branch_is_remote: self.is_remote_branch(&s.branch),
+            base_is_remote: self.is_remote_branch(&s.base),
+            exists: head.is_some() && base.is_some(),
+            merged,
+            commits: 0,
+            behind: 0,
+            files: 0,
+            viewed: 0,
+            comments: s.comments.len(),
+            conflicts: Vec::new(),
+            subject: subject.to_string(),
+            time: time.parse().unwrap_or(0),
+            archived: true,
+        }
+    }
+
     /// Removes a review and its notes. The branch stays.
     pub fn remove_review(&self, branch: &str) -> Result<()> {
         let mut all = self.load_reviews();
@@ -251,7 +315,7 @@ impl Repo {
     }
 
     /// The files that conflict when `head` merges into `base`. Git 2.38 or later.
-    fn merge_conflicts(&self, base: &str, head: &str) -> Vec<String> {
+    pub fn merge_conflicts(&self, base: &str, head: &str) -> Vec<String> {
         match self.git_write(&["merge-tree", "--write-tree", "--name-only", "--no-messages", base, head], &[]) {
             Ok(_) => Vec::new(),
             Err((out, _)) => out.lines().skip(1).take_while(|l| !l.is_empty()).map(String::from).collect(),
@@ -281,6 +345,7 @@ impl Repo {
                 conflicts: Vec::new(),
                 subject: String::new(),
                 time: 0,
+                archived: s.archived,
             };
             return Ok(ReviewDetail {
                 summary,
@@ -330,6 +395,7 @@ impl Repo {
             conflicts: self.merge_conflicts(&base_oid, &head),
             subject: subject.to_string(),
             time: time.parse().unwrap_or(0),
+            archived: s.archived,
         };
         let commit_files = self.commit_files(&format!("{base_oid}..{head}"));
         let commit_progress = commit_list
@@ -369,7 +435,7 @@ impl Repo {
     pub fn reviews(&self) -> Result<Vec<ReviewSummary>> {
         let mut all = self.load_reviews();
         all.sort_by(|a, b| b.created.cmp(&a.created));
-        all.iter().map(|s| self.review_detail(s).map(|d| d.summary)).collect()
+        all.iter().map(|s| if s.archived { Ok(self.archived_summary(s)) } else { self.review_detail(s).map(|d| d.summary) }).collect()
     }
 
     pub fn review(&self, branch: &str) -> Result<ReviewDetail> {
@@ -436,6 +502,18 @@ impl Repo {
         self.edit_review(branch, |r| {
             let c = r.comments.iter_mut().find(|c| c.id == id).ok_or_else(|| GitError("The note does not exist".into()))?;
             c.resolved = resolved;
+            Ok(())
+        })
+    }
+
+    /// A new text for a note. The note keeps its lines, its version of the file and its time.
+    pub fn edit_review_comment(&self, branch: &str, id: &str, text: &str) -> Result<()> {
+        if text.trim().is_empty() {
+            return Err(GitError("The note is empty".into()));
+        }
+        self.edit_review(branch, |r| {
+            let c = r.comments.iter_mut().find(|c| c.id == id).ok_or_else(|| GitError("The note does not exist".into()))?;
+            c.text = text.trim().into();
             Ok(())
         })
     }

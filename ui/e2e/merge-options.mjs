@@ -33,7 +33,7 @@ const toasts = async () => ((await page.textContent(".toasts").catch(() => "")) 
 const openMerge = async (name) => {
   await page.click(`.sidebar .branch[data-ref='refs/heads/${name}'] >> nth=-1`, { button: "right" });
   await menu("Merge into main");
-  await page.waitForSelector(".dialog:has-text('Merge feature/cli into main')");
+  await page.waitForSelector(".dialog:has-text('Merge feature/cli → main')");
 };
 
 await page.goto(`${process.env.GITTOR_E2E_URL ?? "http://127.0.0.1:5174"}/?repo=${encodeURIComponent(repo)}`);
@@ -63,7 +63,7 @@ await page.waitForTimeout(2000);
 const before = git("rev-parse", "HEAD");
 await page.click(".tb-button:has-text('Update')");
 await page.waitForSelector(".dialog:has-text('Update main') .update-why");
-check("the dialog says why", ((await page.textContent(".dialog .update-why")) ?? "").includes("cannot fast-forward"));
+check("the dialog says why", ((await page.getAttribute(".dialog .update-why .info-tip", "title")) ?? "").includes("cannot fast-forward"));
 check("the dialog has no fast-forward choice", (await page.$(".dialog select")) === null);
 await shot("mo2-update-dialog");
 await page.keyboard.press("Escape");

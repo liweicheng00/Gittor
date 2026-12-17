@@ -73,7 +73,7 @@ await page.waitForSelector(".settings-update");
 await within(page, "Settings shows the version", async () => ((await page.textContent(".settings-update-version")) ?? "").startsWith("Version "));
 check("the automatic check is on by default", await page.isChecked(".settings-update input[type=checkbox]"));
 await page.click(".settings-update-check");
-await within(page, "Check Now says that the update is ready", async () => ((await page.textContent(".settings-update .settings-hint")) ?? "").includes("ready"));
+await within(page, "Check Now says that the update is ready", async () => ((await page.textContent(".settings-update .settings-hint")) ?? "").includes("Restart to update"));
 await shot(page, "up3-settings");
 
 // A build without updates (a local build): no notification, and Check Now is off.
@@ -81,7 +81,7 @@ const local = await open(null);
 await local.click("button[title^='Settings']");
 await local.waitForSelector(".settings-update");
 await within(local, "Check Now is off in a build without updates", async () => await local.isDisabled(".settings-update-check"));
-check("Settings says why", ((await local.textContent(".settings-update")) ?? "").includes("only a release build"));
+check("Settings says why", ((await local.textContent(".settings-update")) ?? "").includes("Disabled") && ((await local.getAttribute(".settings-update .info-tip", "title")) ?? "").includes("only a release build"));
 await local.keyboard.press("Escape");
 // The first check of a build with updates comes after 1 s: wait longer than that.
 await local.waitForTimeout(2500);

@@ -28,9 +28,9 @@ export async function updateStatus(): Promise<{ version: string; enabled: boolea
 /** Checks for a new version. `manual` shows the result also when there is no update or an error.
  * It returns a short text for the Settings page. */
 export async function checkNow(manual: boolean): Promise<string> {
-  if (state === "downloading") return "The update downloads now.";
-  if (state === "ready") return "The update is ready. Restart Gittor to use it.";
-  if (state === "checking") return "Gittor checks for updates now.";
+  if (state === "downloading") return "Downloading…";
+  if (state === "ready") return "Restart to update";
+  if (state === "checking") return "Checking…";
   state = "checking";
   let update: UpdateInfo | null;
   try {
@@ -41,9 +41,9 @@ export async function checkNow(manual: boolean): Promise<string> {
     return `The check failed: ${String(e).replace(/^Error: /, "")}`;
   }
   state = "idle";
-  if (!update) return "Gittor is up to date.";
+  if (!update) return "Up to date";
   if (manual || !offered.has(update.version)) offer(update);
-  return `Gittor ${update.version} is available.`;
+  return `${update.version} available`;
 }
 
 /** The releases of Gittor on GitHub: the downloads and the release notes. */

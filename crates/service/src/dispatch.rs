@@ -100,6 +100,7 @@ impl Service {
             "merged_into" => serde_json::to_string(&self.merged_into(parse(body)?)?),
             "merged_branches" => serde_json::to_string(&self.merged_branches(parse(body)?)?),
             "compare_refs" => serde_json::to_string(&self.compare_refs(parse(body)?)?),
+            "merge_conflicts" => serde_json::to_string(&self.merge_conflicts(parse(body)?)?),
             "file_pair" => serde_json::to_string(&self.file_pair(parse(body)?)?),
             "image_data" => serde_json::to_string(&self.image_data(parse(body)?)?),
             "mermaid_svg" => serde_json::to_string(&self.mermaid_svg(parse(body)?)?),

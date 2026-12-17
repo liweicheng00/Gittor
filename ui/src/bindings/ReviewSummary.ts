@@ -35,4 +35,9 @@ conflicts: Array<string>,
 /**
  * The subject and the time of the last commit of the branch.
  */
-subject: string, time: number, };
+subject: string, time: number, 
+/**
+ * The user put the review away. The list does not count the files, the commits and the conflicts
+ * of an archived review.
+ */
+archived: boolean, };

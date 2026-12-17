@@ -7,14 +7,18 @@ import { onRepoChange, registerWindow } from "./windows";
 import { type KeyedItem, reconcile } from "./keyed";
 import type { Change, FileContent, OutgoingCommit, RevSpec } from "./api";
 import { statusName } from "./changes-panel";
-import { dragResize, formatDate, h, icon, rowSplitter, twisty } from "./dom";
+import { dragResize, formatDate, h, icon, infoTip, rowSplitter, twisty } from "./dom";
 import { fileIcon } from "./file-icon";
 import type { NoteHandlers, NoteItem } from "./note-layer";
 import { NotesPanel } from "./notes-panel";
+import { LOCAL_NOTES_CHANGED } from "./local-notes";
+import { formatNotes } from "./note-format";
+import { toast } from "./notify";
 import { buildTree, treeOrder, walkTree } from "./file-tree";
 import { showMenu } from "./context-menu";
 import { save, settings } from "./settings";
 import { sharedDiff } from "./history-view";
+import { ThreeWayView } from "./three-way-view";
 
 /** The working tree, as the right side. */
 export const WORKTREE = "\u0000worktree";
@@ -24,6 +28,8 @@ export interface CompareCallbacks {
   refs: string[];
   compareRefs: (left: string, right: string) => Promise<{ left: string; right: string; base: string | null; onlyLeft: OutgoingCommit[]; onlyRight: OutgoingCommit[] }>;
   changes: (left: RevSpec, right: RevSpec) => Promise<Change[]>;
+  /** The files that conflict when the right commit merges into the left commit. */
+  conflicts?: (left: string, right: string) => Promise<string[]>;
   pair: (left: RevSpec, right: RevSpec, path: string, oldPath: string | null) => Promise<{ left: FileContent; right: FileContent }>;
   showInLog: (oid: string) => void;
   /** The ref of HEAD, for a comparison with the working tree. */
@@ -39,7 +45,12 @@ export interface CompareCallbacks {
   scope?: { name: string; paths: () => Promise<Set<string>> };
   /** The notes on the working tree. The window shows them, and the user can add notes, while the right
    * side is the working tree. */
-  notes?: { list: (path: string) => Promise<NoteItem[]>; handlers: (path: string, reload: () => Promise<void>) => NoteHandlers };
+  notes?: {
+    list: (path: string) => Promise<NoteItem[]>;
+    handlers: (path: string, reload: () => Promise<void>) => NoteHandlers;
+    /** The count of open notes of each file. */
+    counts: () => Promise<Map<string, number>>;
+  };
 }
 
 /** Opens the window. `path` is the file to show first; without it, the first file. */
@@ -48,6 +59,14 @@ export async function openCompare(leftRef: string, rightRef: string, cb: Compare
   let left = leftRef;
   let right = rightRef;
   let fromBase = false;
+  /** The view in three columns: left, the common ancestor, right. */
+  let threeWay = false;
+  /** The common ancestor of the two sides, for the view in three columns. */
+  let baseOid: string | null = null;
+  /** The files that conflict between the two sides, in the view in three columns. */
+  let conflicts = new Set<string>();
+  const three = new ThreeWayView();
+  three.el.hidden = true;
   let files: Change[] = [];
   let revs: { l: RevSpec; r: RevSpec } | null = null;
   let selected = -1;
@@ -62,12 +81,13 @@ export async function openCompare(leftRef: string, rightRef: string, cb: Compare
   const option = (name: string, value = name) => h("option", { value }, name);
   const leftSel = h("select", { class: "dialog-input compare-select", title: "The left side" }, ...cb.refs.map((r) => option(r)));
   const rightSel = h("select", { class: "dialog-input compare-select", title: "The right side" }, ...cb.refs.map((r) => option(r)), option("Working tree", WORKTREE));
-  const swap = h("button", { class: "tb-button", title: "Swap the sides" }, icon("swap"));
+  const swap = h("button", { class: "tb-button", title: "Swap Sides" }, icon("swap"));
   const mode = h(
     "select",
-    { class: "dialog-input compare-select", title: "Which file changes to show" },
-    h("option", { value: "tips" }, "Files: left → right"),
-    h("option", { value: "base" }, "Files: common ancestor → right"),
+    { class: "dialog-input compare-select", title: "Changes to Show" },
+    h("option", { value: "tips" }, "Left → Right"),
+    h("option", { value: "base" }, "Base → Right"),
+    h("option", { value: "three" }, "3 Columns"),
   );
   const closeBtn = h("button", { class: "tb-button" }, "Close");
   const commitsEl = h("div", { class: "compare-commits" });
@@ -75,14 +95,23 @@ export async function openCompare(leftRef: string, rightRef: string, cb: Compare
   copySource(filesEl, () => files[selected] && repoPath(files[selected].path));
   const summary = h("span", { class: "muted-inline" }, "");
   const treeBtn = h("button", { class: "icon-button compare-tree-toggle" });
+  // Copy All Notes: the open notes on the files of the window, while the right side is the working tree.
+  const copyNotesBtn = h("button", { class: "icon-button compare-copy-notes", title: "Copy All Notes", hidden: true }, icon("copy"));
+  copyNotesBtn.addEventListener("click", async () => {
+    if (!cb.notes) return;
+    const lists = await Promise.all(files.map(async (f) => ({ path: f.path, notes: (await cb.notes!.list(f.path).catch(() => [])).filter((n) => !n.resolved) })));
+    const open = lists.filter((l) => l.notes.length).sort((a, b) => a.path.localeCompare(b.path));
+    if (!open.length) return void toast("These files have no open notes.", "info");
+    cb.copyText(open.map((l) => formatNotes(l.path, l.notes)).join("\n\n"));
+  });
   const grip = h("div", { class: "vgrip" });
   const side = h("div", { class: "compare-side" });
   const sideGrip = rowSplitter(side, commitsEl, () => settings.compareCommitsHeight, (px) => (settings.compareCommitsHeight = px), save);
-  side.append(commitsEl, sideGrip, h("div", { class: "compare-files-title" }, "Changed files ", summary, h("span", { class: "spacer" }), treeBtn), filesEl);
+  side.append(commitsEl, sideGrip, h("div", { class: "compare-files-title" }, "Changed files ", summary, h("span", { class: "spacer" }), copyNotesBtn, treeBtn), filesEl);
   // The notes of a local change: the list, Copy All and a note on the whole file, under the diff.
   const notesPanel = new NotesPanel((t) => cb.copyText(t));
   notesPanel.el.hidden = true;
-  const rightPane = h("div", { class: "review-right" }, d.el, notesPanel.el);
+  const rightPane = h("div", { class: "review-right" }, d.el, three.el, notesPanel.el);
   const body = h("div", { class: "history-body" }, side, grip, rightPane);
   const win = h(
     "div",
@@ -113,11 +142,16 @@ export async function openCompare(leftRef: string, rightRef: string, cb: Compare
     unregister();
     stopWatching();
     d.setRevert(null);
+    d.el.hidden = false;
+    three.dispose();
     overlay.remove();
+    window.removeEventListener(LOCAL_NOTES_CHANGED, onNotesChanged);
     document.removeEventListener("keydown", onKey, true);
   };
   closeBtn.addEventListener("click", close);
   const onKey = (e: KeyboardEvent) => {
+    // A field of a note handles its keys: Escape cancels the note, and does not close the window.
+    if ((e.target as HTMLElement | null)?.closest?.(".note-card, .note-edit, .review-file-note-input")) return;
     if (e.key === "Escape" && !document.querySelector(".overlay")) {
       e.preventDefault();
       close();
@@ -178,6 +212,7 @@ export async function openCompare(leftRef: string, rightRef: string, cb: Compare
     for (const el of filesEl.querySelectorAll<HTMLElement>(".compare-file")) el.classList.toggle("selected", Number(el.dataset.index) === i);
     if (!quiet) filesEl.querySelector(`.compare-file[data-index="${i}"]`)?.scrollIntoView({ block: "nearest" });
     const req = ++request;
+    if (threeWay) return showThree(c, req, revs);
     try {
       const pair = await cb.pair(revs.l, revs.r, c.path, c.old_path);
       if (req !== request) return;
@@ -203,6 +238,47 @@ export async function openCompare(leftRef: string, rightRef: string, cb: Compare
     }
   };
 
+  /** A message in place of the diff, in both views. */
+  const message = (text: string) => {
+    d.message(text);
+    three.message(text);
+  };
+
+  /** Shows a file in three columns. Without a common ancestor, the middle column is empty. */
+  const showThree = async (c: Change, req: number, at: { l: RevSpec; r: RevSpec }) => {
+    notesPanel.el.hidden = true;
+    const none: FileContent = { text: null, binary: false, size: 0, missing: true };
+    try {
+      const base: RevSpec | null = baseOid ? { commit: baseOid } : null;
+      const [a, b] = await Promise.all([
+        base ? cb.pair(base, at.l, c.old_path ?? c.path, null) : cb.pair(at.l, at.l, c.old_path ?? c.path, null),
+        base ? cb.pair(base, at.r, c.path, c.old_path) : null,
+      ]);
+      if (req !== request) return;
+      const rightContent = b ? b.right : (await cb.pair(at.l, at.r, c.path, c.old_path)).right;
+      if (req !== request) return;
+      three.show(c.path, [
+        { label: left, content: a.right },
+        { label: baseOid ? `Common ancestor ${baseOid.slice(0, 8)}` : "No common ancestor", content: base ? a.left : none },
+        { label: right === WORKTREE ? "Working tree" : right, content: rightContent },
+      ]);
+    } catch (err) {
+      if (req === request) three.message(String(err));
+    }
+  };
+
+  /** The open notes of each file, while the right side is the working tree. */
+  let noteCounts = new Map<string, number>();
+  const loadNoteCounts = async () => {
+    const next = cb.notes && right === WORKTREE ? await cb.notes.counts().catch(() => new Map<string, number>()) : new Map<string, number>();
+    const same = next.size === noteCounts.size && [...next].every(([k, v]) => noteCounts.get(k) === v);
+    noteCounts = next;
+    if (!same) renderFiles();
+  };
+  const noteBadge = (n: number | undefined) => (n ? h("span", { class: "files-notes", title: `${n} note${n === 1 ? "" : "s"}` }, icon("note"), String(n)) : "");
+  const onNotesChanged = () => void loadNoteCounts();
+  window.addEventListener(LOCAL_NOTES_CHANGED, onNotesChanged);
+
   /** The menu of a file row; load() sets it for the two sides. */
   let fileMenu: (c: Change, e: MouseEvent) => void = () => {};
   /** The text of the diff when the sides have the same files. */
@@ -224,6 +300,7 @@ export async function openCompare(leftRef: string, rightRef: string, cb: Compare
 
   const fileRow = (c: Change, i: number, depth: number, withDir: boolean) => {
     const slash = c.path.lastIndexOf("/");
+    const conflict = conflicts.has(c.path);
     const row = h(
       "div",
       {
@@ -233,9 +310,12 @@ export async function openCompare(leftRef: string, rightRef: string, cb: Compare
         style: { paddingLeft: `${8 + depth * 14}px` },
       },
       fileIcon(c.path),
-      h("span", { class: `rebase-subject status-text-${c.status}` }, c.path.slice(slash + 1)),
+      h("span", { class: `rebase-subject ${conflict ? "status-text-conflict" : `status-text-${c.status}`}` }, c.path.slice(slash + 1)),
       h("span", { class: "rebase-author" }, withDir && slash > 0 ? c.path.slice(0, slash) : ""),
-      h("span", { class: `status status-end status-${c.status}`, title: statusName(c.status) }, c.status),
+      noteBadge(noteCounts.get(c.path)) || h("span", { class: "files-notes-none" }),
+      conflict
+        ? h("span", { class: "status status-end status-conflict", title: `Conflicts when ${right} merges into ${left}` }, "C")
+        : h("span", { class: `status status-end status-${c.status}`, title: statusName(c.status) }, c.status),
     );
     row.addEventListener("mousedown", (e) => e.button === 0 && void select(i));
     row.addEventListener("contextmenu", (e) => {
@@ -249,13 +329,14 @@ export async function openCompare(leftRef: string, rightRef: string, cb: Compare
   const renderFiles = () => {
     const text = `${files.length} file${files.length === 1 ? "" : "s"}${cb.scope && right === WORKTREE ? ` in ${cb.scope.name}` : ""}`;
     if (summary.textContent !== text) summary.textContent = text;
+    copyNotesBtn.hidden = !cb.notes || right !== WORKTREE;
     if (treeBtn.dataset.tree !== String(settings.compareAsTree)) {
       treeBtn.dataset.tree = String(settings.compareAsTree);
       treeBtn.replaceChildren(icon(settings.compareAsTree ? "list" : "tree"));
       treeBtn.title = settings.compareAsTree ? "Show as a flat list" : "Group by folder";
     }
     const out: KeyedItem<HTMLElement>[] = [];
-    const file = (c: Change, i: number, depth: number, withDir: boolean) => out.push({ key: `f:${c.path}`, sig: JSON.stringify([c, i, depth, withDir]), build: () => fileRow(c, i, depth, withDir) });
+    const file = (c: Change, i: number, depth: number, withDir: boolean) => out.push({ key: `f:${c.path}`, sig: JSON.stringify([c, i, depth, withDir, noteCounts.get(c.path) ?? 0, conflicts.has(c.path)]), build: () => fileRow(c, i, depth, withDir) });
     const paint = () => {
       reconcile(filesEl, out);
       for (const el of filesEl.querySelectorAll<HTMLElement>(".compare-file")) el.classList.toggle("selected", Number(el.dataset.index) === selected);
@@ -265,13 +346,18 @@ export async function openCompare(leftRef: string, rightRef: string, cb: Compare
       return paint();
     }
     walkTree(buildTree(files.map((c, index) => ({ path: c.path, index }))), collapsed, {
-      dir: (label, full, depth, open, count) => out.push({ key: `d:${full}`, sig: JSON.stringify([label, depth, open, count]), build: () => {
+      dir: (label, full, depth, open, count) => {
+        // The notes of a closed folder: the sum of its files. An open folder shows its files with their counts.
+        let notes = 0;
+        if (!open) for (const [p, n] of noteCounts) if (p.startsWith(full.endsWith("/") ? full : `${full}/`)) notes += n;
+        out.push({ key: `d:${full}`, sig: JSON.stringify([label, depth, open, count, notes]), build: () => {
         const row = h(
           "div",
           { class: "history-row compare-dir", style: { paddingLeft: `${8 + depth * 14}px` }, title: full },
           twisty(open),
           h("span", { class: "dir-name" }, label),
           h("span", { class: "dir-count" }, String(count)),
+          noteBadge(notes),
         );
         row.addEventListener("mousedown", (e) => {
           if (e.button !== 0) return;
@@ -280,7 +366,8 @@ export async function openCompare(leftRef: string, rightRef: string, cb: Compare
           renderFiles();
         });
         return row;
-      } }),
+      } });
+      },
       file: (index, depth) => file(files[index], index, depth, false),
     });
     paint();
@@ -297,13 +384,13 @@ export async function openCompare(leftRef: string, rightRef: string, cb: Compare
       files = await inScope(await cb.changes(revs.l, revs.r));
       files.sort(order);
     } catch (e) {
-      return d.message(String(e));
+      return message(String(e));
     }
     const same = files.findIndex((f) => f.path === p);
     selected = same >= 0 ? same : Math.min(at, files.length - 1);
     renderFiles();
     if (selected >= 0) await select(selected, quiet);
-    else d.message(sameText);
+    else message(sameText);
   };
 
   /** The commits that the window shows, to skip a draw of the same commits. */
@@ -318,7 +405,7 @@ export async function openCompare(leftRef: string, rightRef: string, cb: Compare
       commitsKey = "";
       commitsEl.replaceChildren(h("div", { class: "muted-inline" }, "Loading…"));
       filesEl.replaceChildren();
-      d.message("Loading…");
+      message("Loading…");
     }
     const worktree = right === WORKTREE;
     const rightName = worktree ? "the working tree" : right;
@@ -326,13 +413,18 @@ export async function openCompare(leftRef: string, rightRef: string, cb: Compare
       const cmp = await cb.compareRefs(left, worktree ? cb.head : right);
       if (req !== request) return;
       // The commits of the working tree are the commits of HEAD.
-      const rightCommits = worktree ? `${cb.head} (HEAD of the working tree)` : right;
+      const rightCommits = worktree ? `${cb.head} (worktree)` : right;
       const key = JSON.stringify([cmp, left, rightCommits]);
       if (key !== commitsKey) commitsEl.replaceChildren(
         ...(worktree && cmp.left === cmp.right
-          ? [h("div", { class: "muted-inline compare-none" }, `The working tree is on ${cb.head}, at the same commit as ${left}. The files below are its local changes.`)]
-          : [commitList(`In ${left}, not in ${rightCommits}`, cmp.onlyLeft), commitList(`In ${rightCommits}, not in ${left}`, cmp.onlyRight)]),
+          ? [h("div", { class: "muted-inline compare-none" }, "Same commit", infoTip(`The working tree is on ${cb.head}, at the same commit as ${left}. The files below are its local changes.`))]
+          : [commitList(`Only in ${left}`, cmp.onlyLeft), commitList(`Only in ${rightCommits}`, cmp.onlyRight)]),
       );
+      baseOid = cmp.base;
+      conflicts = new Set(threeWay && !worktree && cb.conflicts ? await cb.conflicts(cmp.left, cmp.right).catch(() => []) : []);
+      if (req !== request) return;
+      d.el.hidden = threeWay;
+      three.el.hidden = !threeWay;
       const l: RevSpec = { commit: fromBase && cmp.base ? cmp.base : cmp.left };
       const r: RevSpec = worktree ? "worktree" : { commit: cmp.right };
       commitsKey = key;
@@ -368,17 +460,18 @@ export async function openCompare(leftRef: string, rightRef: string, cb: Compare
       files.sort(order);
       if (req !== request) return;
       d.setSides(fromBase ? `common ancestor ${cmp.base?.slice(0, 8) ?? "(none)"}` : left, rightName);
-      sameText = fromBase ? `${rightName} has no file changes since the common ancestor.` : "The two sides have the same files.";
+      sameText = fromBase ? "No changes" : "No differences";
       const first = path ? files.findIndex((f) => f.path === path) : -1;
       selected = quiet ? Math.max(0, first) : -1;
       renderFiles();
+      void loadNoteCounts();
       path = undefined;
       if (files.length) void select(Math.max(0, first), quiet);
-      else d.message(sameText);
+      else message(sameText);
     } catch (e) {
       if (req === request) {
         commitsEl.replaceChildren(h("div", { class: "settings-hint error" }, String(e).replace(/^Error: /, "")));
-        d.message("");
+        message("");
       }
     }
   };
@@ -386,6 +479,7 @@ export async function openCompare(leftRef: string, rightRef: string, cb: Compare
   // A change outside the app: a working-tree side loads its files again; a change of refs or commits
   // loads all again. The diff keeps its file and its scroll position.
   const stopWatching = onRepoChange((change) => {
+    if (change === "reviews") return;
     const keep = files[selected]?.path;
     if (change === "files" && right !== WORKTREE && left !== WORKTREE) return;
     if (change === "files" && keep) return void refreshFiles(keep, true);
@@ -403,6 +497,7 @@ export async function openCompare(leftRef: string, rightRef: string, cb: Compare
   });
   mode.addEventListener("change", () => {
     fromBase = mode.value === "base";
+    threeWay = mode.value === "three";
     void load();
   });
   swap.addEventListener("click", () => {

@@ -99,7 +99,6 @@ export class CommitPanel {
   onAmendToggle: (on: boolean) => Promise<string> = async () => "";
   onRefresh: () => void = () => {};
   /** Copies the open notes on all local changes. */
-  onCopyNotes: () => void = () => {};
   onRollback: (files: LocalFile[]) => void = () => {};
   onNewChangeList: () => void = () => {};
   /** Shows the recent commit messages below the anchor. */
@@ -111,11 +110,9 @@ export class CommitPanel {
   private historyBtn: HTMLButtonElement;
 
   constructor() {
-    const copyNotes = h("button", { class: "icon-button commit-copy-notes", title: "Copy the open notes of all changed files" }, icon("copy"));
-    copyNotes.addEventListener("click", () => this.onCopyNotes());
-    const refresh = h("button", { class: "icon-button", title: "Refresh the local changes" }, icon("refresh"));
+    const refresh = h("button", { class: "icon-button", title: "Refresh" }, icon("refresh"));
     refresh.addEventListener("click", () => this.onRefresh());
-    const rollback = h("button", { class: "icon-button", title: "Roll back the selected files" }, icon("revert"));
+    const rollback = h("button", { class: "icon-button", title: "Rollback" }, icon("revert"));
     rollback.addEventListener("click", () => {
       const sel = this.selectedFiles().filter((f) => f.list !== null);
       if (sel.length) this.onRollback(sel);
@@ -148,6 +145,39 @@ export class CommitPanel {
     this.tree = h("div", { class: "commit-tree", tabIndex: 0 });
     copySource(this.tree, () => repoPaths([...new Set(this.selectedFiles().map((f) => f.change.path))]));
     this.tree.addEventListener("keydown", (e) => this.onKey(e));
+    // A drop on a changelist: on its header, or on any row under it, up to the next header.
+    const headerAt = (target: EventTarget | null): HTMLElement | null => {
+      let el = (target as HTMLElement | null)?.closest?.<HTMLElement>(".commit-tree > *") ?? null;
+      while (el && !el.classList.contains("cl-header")) el = el.previousElementSibling as HTMLElement | null;
+      // Unversioned Files is no changelist: a file goes there only by a rollback.
+      return el && !el.classList.contains("unversioned") ? el : null;
+    };
+    const mark = (head: HTMLElement | null) => {
+      for (const el of this.tree.querySelectorAll(".cl-header.drop")) if (el !== head) el.classList.remove("drop");
+      head?.classList.add("drop");
+    };
+    this.tree.addEventListener("dragover", (e) => {
+      if (!e.dataTransfer?.types.includes("text/x-gittor-paths")) return;
+      const head = headerAt(e.target);
+      mark(head);
+      if (head) e.preventDefault();
+    });
+    this.tree.addEventListener("dragleave", (e) => {
+      if (!this.tree.contains(e.relatedTarget as Node | null)) mark(null);
+    });
+    this.tree.addEventListener("drop", (e) => {
+      const head = headerAt(e.target);
+      mark(null);
+      if (!head) return;
+      e.preventDefault();
+      const to = head.dataset.list!;
+      // A changelist on itself: nothing to move.
+      if (e.dataTransfer?.getData("text/x-gittor-list") === to) return;
+      const paths = JSON.parse(e.dataTransfer?.getData("text/x-gittor-paths") || "[]") as string[];
+      const unversioned = JSON.parse(e.dataTransfer?.getData("text/x-gittor-unversioned") || "[]") as string[];
+      if (paths.length || unversioned.length) this.onMove(paths, to, unversioned);
+    });
+    this.tree.addEventListener("dragend", () => mark(null));
     this.message = h("textarea", { class: "commit-message", placeholder: "Commit message", spellcheck: true, rows: 5 });
     this.message.addEventListener("input", () => {
       this.scheduleSave();
@@ -166,7 +196,7 @@ export class CommitPanel {
         this.onMessageHistory(this.historyBtn);
       }
     });
-    this.historyBtn = h("button", { class: "icon-button commit-history", title: "Recent commit messages (Ctrl+M in the message)" }, icon("history"));
+    this.historyBtn = h("button", { class: "icon-button commit-history", title: "Recent Messages (Ctrl+M)" }, icon("history"));
     this.historyBtn.addEventListener("click", () => this.onMessageHistory(this.historyBtn));
     this.signOff = h("input", { type: "checkbox", checked: settings.signOff });
     this.signOff.addEventListener("change", () => {
@@ -175,7 +205,7 @@ export class CommitPanel {
     });
     this.amend = h("input", { type: "checkbox" });
     this.amend.addEventListener("change", () => void this.toggleAmend());
-    this.commitBtn = h("button", { class: "primary commit-button", title: "Commit the checked files", "data-key-hint": "Mod+Enter" }, "Commit");
+    this.commitBtn = h("button", { class: "primary commit-button", title: "Commit", "data-key-hint": "Mod+Enter" }, "Commit");
     this.commitBtn.addEventListener("click", () => this.commit(false));
     this.pushBtn = h("button", { class: "commit-push", title: "Commit and Push", "data-key-hint": "Mod+Alt+K" }, "and Push…");
     this.pushBtn.addEventListener("click", () => this.commit(true));
@@ -183,7 +213,7 @@ export class CommitPanel {
     this.el = h(
       "section",
       { class: "commit-panel" },
-      h("div", { class: "commit-toolbar" }, refresh, rollback, newList, copyNotes, h("span", { class: "spacer" }), treeBtn, expand, collapse),
+      h("div", { class: "commit-toolbar" }, refresh, rollback, newList, h("span", { class: "spacer" }), treeBtn, expand, collapse),
       this.tree,
       h(
         "div",
@@ -193,7 +223,7 @@ export class CommitPanel {
         h(
           "div",
           { class: "commit-actions" },
-          h("label", { class: "commit-amend", title: "Change the last commit" }, this.amend, "Amend"),
+          h("label", { class: "commit-amend", title: "Amend" }, this.amend, "Amend"),
           h("label", { class: "commit-amend", title: "Add \"Signed-off-by\" with your name, as git commit -s" }, this.signOff, "Sign-off"),
           this.historyBtn,
           this.summary,
@@ -264,13 +294,13 @@ export class CommitPanel {
     return this.data?.hunks[path] ?? null;
   }
 
-  private emptyText = "Open a repository to see its local changes.";
+  private emptyText = "No repository";
   /** The changes that the list shows, to skip a draw of the same list. */
   private shownKey = "";
 
   clear(message?: string) {
     this.shownKey = "";
-    this.emptyText = message ?? "Open a repository to see its local changes.";
+    this.emptyText = message ?? "No repository";
     this.data = null;
     this.files = [];
     this.included.clear();
@@ -333,7 +363,9 @@ export class CommitPanel {
   checkMessage() {
     const w = this.messageWarnings;
     this.warnings.hidden = !w.length;
-    this.warnings.replaceChildren(...w.map((x) => h("div", {}, icon("warning"), " ", x)));
+    // One warning icon. Its tooltip lists the problems, one on each line.
+    if (w.length) this.warnings.replaceChildren(h("span", { class: "info-tip", tabIndex: 0, title: w.join("\n"), "aria-label": w.join(" "), role: "note", style: { color: "inherit" } }, icon("warning")));
+    else this.warnings.replaceChildren();
   }
 
   get messageText(): string {
@@ -541,7 +573,7 @@ export class CommitPanel {
       rows.push(this.headerItem(UNVERSIONED, UNVERSIONED, files.map((f) => f.key), null));
       if (!this.collapsed.has(UNVERSIONED)) this.appendFiles(rows, UNVERSIONED, files);
     }
-    if (!this.files.length) rows.push({ key: "empty", sig: "", build: () => h("div", { class: "muted commit-empty" }, "There are no local changes.") });
+    if (!this.files.length) rows.push({ key: "empty", sig: "", build: () => h("div", { class: "muted commit-empty" }, "No changes") });
     reconcile(this.tree, rows);
     this.paintSelection();
     // No scroll here: a reload must not move the list of the user.
@@ -653,7 +685,7 @@ export class CommitPanel {
     const twist = twisty(open);
     const row = h(
       "div",
-      { class: "cl-header" + (ignored ? " ignore-list" : "") + (list ? "" : " unversioned"), "data-list": id, title: list?.comment || name },
+      { class: "cl-header" + (ignored ? " ignore-list" : "") + (list ? "" : " unversioned"), "data-list": id, title: list?.comment || name, draggable: keys.length > 0 },
       twist,
       box,
       h("span", { class: "cl-name" }, name),
@@ -670,21 +702,12 @@ export class CommitPanel {
       if (list) this.onListMenu(list, e);
       else this.onUnversionedMenu(e);
     });
-    if (list) {
-      row.addEventListener("dragover", (e) => {
-        if (!e.dataTransfer?.types.includes("text/x-gittor-paths")) return;
-        e.preventDefault();
-        row.classList.add("drop");
-      });
-      row.addEventListener("dragleave", () => row.classList.remove("drop"));
-      row.addEventListener("drop", (e) => {
-        e.preventDefault();
-        row.classList.remove("drop");
-        const paths = JSON.parse(e.dataTransfer?.getData("text/x-gittor-paths") || "[]") as string[];
-        const unversioned = JSON.parse(e.dataTransfer?.getData("text/x-gittor-unversioned") || "[]") as string[];
-        if (paths.length || unversioned.length) this.onMove(paths, list.id, unversioned);
-      });
-    }
+    // A drag of the header moves all files of the changelist to the changelist of the drop.
+    row.addEventListener("dragstart", (e) => {
+      const keySet = new Set(keys);
+      setDragData(e, this.files.filter((f) => keySet.has(f.key)));
+      e.dataTransfer?.setData("text/x-gittor-list", id);
+    });
     return row;
   }
 
@@ -737,7 +760,8 @@ export class CommitPanel {
     // A press on a file of a multiple selection keeps the selection, so that a drag moves all of the
     // files. A click without a drag then selects that file only.
     let keepForDrag = false;
-    if (depth !== undefined) row.style.paddingLeft = `${24 + depth * 20}px`;
+    // A file has no twisty. The extra 16 px puts its checkbox under the checkboxes of the folders at its level.
+    if (depth !== undefined) row.style.paddingLeft = `${40 + depth * 20}px`;
     row.addEventListener("mousedown", (e) => {
       keepForDrag = false;
       if (e.button !== 0 || (e.target as HTMLElement).tagName === "INPUT") return;

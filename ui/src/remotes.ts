@@ -19,7 +19,7 @@ import { app } from "./state";
 import { branchUrl, commitUrl, webUrl } from "./web-url";
 import { copyText } from "./dom";
 import { openInEditor } from "./editor-flow";
-import { listLocalNotes, localNoteHandlers } from "./local-notes";
+import { listLocalNotes, localNoteCounts, localNoteHandlers } from "./local-notes";
 
 export async function fetchRemote(name: string) {
   const out = await runOp({ op: "fetchRemote", name }, `Fetching ${name}`);
@@ -51,8 +51,8 @@ async function editRemote(remote: RemoteInfo) {
   const r = await formDialog(`Edit Remote ${remote.name}`, [
     { key: "name", label: "Name", value: remote.name },
     { key: "url", label: "URL", value: remote.fetchUrl },
-    { key: "pushUrl", label: "Push URL (empty: the same as the URL)", value: remote.pushUrl ?? "" },
-  ], "Save");
+    { key: "pushUrl", label: "Push URL", value: remote.pushUrl ?? "" },
+  ], "Save", "Push URL: empty is the same as the URL.");
   if (!r) return;
   const name = String(r.name).trim();
   const url = String(r.url).trim();
@@ -92,6 +92,7 @@ export function compareBranches(leftRef: string, rightRef: string, path?: string
     refs: names,
     head,
     compareRefs: api.compareRefs,
+    conflicts: api.mergeConflicts,
     changes: async (l, r) => (await api.compare(l, r)).changes,
     pair: api.filePair,
     showInLog: (oid) => void jumpToOid(oid, true),
@@ -105,7 +106,7 @@ export function compareBranches(leftRef: string, rightRef: string, path?: string
     openInEditor: (p) => void openInEditor(p),
     copyText: (t) => void copyText(t),
     scope,
-    notes: { list: listLocalNotes, handlers: localNoteHandlers },
+    notes: { list: listLocalNotes, handlers: localNoteHandlers, counts: localNoteCounts },
   }, path);
 }
 
@@ -171,8 +172,8 @@ sidebar.onRemoteMenu = (remote, e) =>
       },
     },
     { label: "Remove Remote…", action: () => void removeRemote(remote) },
-    { label: `Open ${remote} in the Browser`, action: () => void openOnRemote({ remote }) },
-    { label: `Delete Merged Branches That Track ${remote}…`, action: () => void deleteMergedBranches({ mode: "tracked", value: `${remote}/**` }) },
+    { label: "Open in Browser", action: () => void openOnRemote({ remote }) },
+    { label: "Delete Merged…", action: () => void deleteMergedBranches({ mode: "tracked", value: `${remote}/**` }) },
     { separator: true },
     { label: "Manage Remotes…", action: () => void manageRemotes() },
   ]);
@@ -182,7 +183,7 @@ async function setTracked(b: BranchInfo) {
   const remotes = app.refs.filter((x) => x.kind === "remote").map((x) => x.name);
   if (!remotes.length) return toast("There are no remote branches. Fetch or add a remote first.", "error");
   const guess = b.upstream ?? remotes.find((x) => x.endsWith(`/${b.name}`)) ?? remotes[0];
-  const r = await formDialog(`Tracked Branch of ${b.name}`, [{ key: "upstream", label: "Remote branch", type: "select", value: guess, options: remotes.map((x) => [x, x]) }], "Set");
+  const r = await formDialog("Tracked Branch", [{ key: "upstream", label: "Remote branch", type: "select", value: guess, options: remotes.map((x) => [x, x]) }], "Set");
   if (r) await runOp({ op: "setUpstream", branch: b.name, upstream: String(r.upstream) }, `Setting the tracked branch of ${b.name}`);
 }
 
@@ -191,9 +192,9 @@ export function remoteRefItems(b: BranchInfo): MenuItem[] {
   const remotes = [...new Set(app.refs.filter((x) => x.kind === "remote").map((x) => x.name.split("/")[0]))];
   if (b.kind === "local") {
     return [
-      { label: b.upstream ? `Change Tracked Branch (${b.upstream})…` : "Set Tracked Branch…", action: () => void setTracked(b) },
+      { label: b.upstream ? "Change Tracking…" : "Set Tracked Branch…", action: () => void setTracked(b) },
       { label: "Stop Tracking", disabled: !b.upstream, action: () => void runOp({ op: "setUpstream", branch: b.name, upstream: null }, `Stop tracking for ${b.name}`) },
-      { label: b.upstream ? `Open ${b.upstream} in the Browser` : "Open in the Browser (no tracked branch)", disabled: !b.upstream, action: () => void openOnRemote({ branch: b }) },
+      { label: "Open in Browser", disabled: !b.upstream, action: () => void openOnRemote({ branch: b }) },
     ];
   }
   if (b.kind === "remote") {
@@ -202,7 +203,7 @@ export function remoteRefItems(b: BranchInfo): MenuItem[] {
     const branch = b.name.slice(slash + 1);
     return [
       { label: `Fetch ${remote}`, action: () => void fetchRemote(remote) },
-      { label: "Open in the Browser", action: () => void openOnRemote({ branch: b }) },
+      { label: "Open in Browser", action: () => void openOnRemote({ branch: b }) },
       {
         label: "Delete from Remote…",
         action: async () => {
@@ -213,9 +214,9 @@ export function remoteRefItems(b: BranchInfo): MenuItem[] {
     ];
   }
   return remotes.flatMap((remote) => [
-    { label: `Push Tag to ${remote}`, action: () => void tagOp({ op: "pushTag", remote, tag: b.name }, `Pushing ${b.name}`, remote) } as MenuItem,
+    { label: `Push to ${remote}`, action: () => void tagOp({ op: "pushTag", remote, tag: b.name }, `Pushing ${b.name}`, remote) } as MenuItem,
     {
-      label: `Delete Tag from ${remote}…`,
+      label: `Delete from ${remote}…`,
       action: async () => {
         if (!(await confirmDialog("Delete remote tag", `Delete the tag ${b.name} on ${remote}? The local tag stays.`, "Delete", true))) return;
         await tagOp({ op: "deleteRemoteRef", remote, name: `refs/tags/${b.name}` }, `Deleting ${b.name} from ${remote}`, remote);
@@ -252,7 +253,7 @@ viewBtn.addEventListener("click", () => {
     { label: "Commit Timestamp", checked: settings.commitTimestamp, action: mark("commitTimestamp") },
     { separator: true },
     {
-      label: "Group Branches by Prefix",
+      label: "Group by Prefix",
       checked: settings.groupBranchesByPrefix,
       action: () => {
         settings.groupBranchesByPrefix = !settings.groupBranchesByPrefix;
@@ -319,8 +320,8 @@ sidebar.onTagsMenu = async (e) => {
   const remotes = (await api.remotes().catch(() => [] as RemoteInfo[])).map((r) => r.name);
   if (!remotes.length) return toast("The repository has no remote.", "info");
   showMenu(e.clientX, e.clientY, [
-    ...remotes.map((r) => ({ label: `Push All Tags to ${r}`, action: () => void tagOp({ op: "pushAllTags", remote: r }, `Pushing the tags to ${r}`, r) }) as MenuItem),
+    ...remotes.map((r) => ({ label: `Push Tags: ${r}`, action: () => void tagOp({ op: "pushAllTags", remote: r }, `Pushing the tags to ${r}`, r) }) as MenuItem),
     { separator: true },
-    ...remotes.map((r) => ({ label: `Mark the Tags That ${r} Does Not Have`, action: () => void loadRemoteTags(r) }) as MenuItem),
+    ...remotes.map((r) => ({ label: `Missing on ${r}`, action: () => void loadRemoteTags(r) }) as MenuItem),
   ]);
 };

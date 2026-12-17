@@ -76,6 +76,9 @@ Monaco. These notes hold what earlier sessions learned. Read them before you cha
 - Changelists (`crates/git/src/changelist.rs`): ".ignore" (`IGNORE_ID`) and "Changes" (`DEFAULT_ID`) are
   always the first two and cannot be removed or renamed. Every new change goes to "Changes"; there is
   no active changelist. The UI never checks a file in ".ignore", so no commit takes it.
+  A drag of a changelist header moves all its files. A drop counts on the header or on any row under it,
+  up to the next header (the `drop` handler of `.commit-tree` in `commit-panel.ts`); Unversioned Files
+  takes no drop. A changelist dropped on itself moves nothing.
 - Submodules: `Repo::submodules` reads all of them with three git commands (`.gitmodules`, the index,
   `git status --porcelain=v2`). The Submodules section is `submodule-panel.ts` and `submodule-flow.ts`.
   It is under the commit message of the Changes tab (`shell.ts` puts it there); `Mod+6` opens it.
@@ -88,11 +91,19 @@ Monaco. These notes hold what earlier sessions learned. Read them before you cha
   window writes its tabs to `gittor.windows` every 3 s, and `openRepo` brings the other window to the
   front (`inOtherWindow`, the Tauri command `focus_window`) instead. An entry older than 10 s belongs
   to a closed window.
+  With the setting `windowPerProject` (Settings › General › Windows), `openRepo` sends a repository of
+  another project to the window of that project (`windowOfProject`; `askToOpen` sends a message on the
+  `BroadcastChannel` "gittor.windows"), or to a new window. A project is the main repository of a
+  worktree (`projectOf`). The windows of other projects are solo windows: they do not come back after a
+  restart. The scenario is `project-windows.mjs`.
 - Review notes in a diff: `note-layer.ts` (cards at the right of their lines in an overlay widget, the
   note icon in the gutter, a double click adds a note). `DiffView.setNotes(notes, handlers)` turns it
   on; without handlers it is off, so the History window does not get it. Line 0 is a note on the whole
   file; its field is under the list of notes. `note-format.ts` makes the text for the clipboard.
   A resolved note (`resolved`) shows as an icon only (`.note-chip`); a click opens it. Copy All skips it.
+  The edit icon of a card or of a row of the list, or a double click on the text, edits a note in place
+  (`note-edit.ts`; `NoteHandlers.edit`, the actions `edit` of local notes and `editComment` of reviews).
+  A window ignores Escape in `.note-edit`, so Escape cancels the edit and does not close the window.
 - Markdown preview in `DiffView` (`renderPreview`, the toggle `.diff-preview-toggle`, the setting
   `markdownPreview`, on by default). `markdown-preview.ts` renders with markdown-it and DOMPurify: no
   styles, forms, frames or media, and no network images (the CSP allows only `'self'` and `data:`). An
@@ -103,10 +114,20 @@ Monaco. These notes hold what earlier sessions learned. Read them before you cha
   A ```` ```mermaid ```` block becomes an `<img>` of the SVG that `crates/service/src/mermaid.rs` makes
   with mmdflux (flowchart, class, sequence, state; others keep their code with a note). The theme
   colors come from the app; `setMonacoTheme` draws open previews again.
+- The command line (`crates/service/src/cli.rs`): the app binary runs `gittor review ...` and
+  `gittor skill` before it opens a window (`run_if_requested` in `main.rs`). `target/debug/gittor-cli`
+  runs the same commands without Tauri, for tests and the scenario `review-cli.mjs`. The skill for
+  coding agents is `.claude/skills/gittor-review/SKILL.md`; `gittor skill` prints it (`include_str!`),
+  so a change of the commands needs a change of the skill. The watcher counts a change of
+  `gittor/reviews.json` only when another process wrote it (`reviews_changed_outside`): the counter
+  `reviews` loads the Reviews tab and the open Review window again.
 - Notes on local changes: `crates/git/src/local_notes.rs` (`gittor/local-notes.json` of the worktree).
   The notes of a file keep the git hash of its content; when the file changes, they go away.
   They show in the Compare window only, while its right side is the working tree (`local-notes.ts`, the
   `notes` callback of `openCompare`). The diff panel under the Changes tab has no notes.
+  The Files tab and the file list of the Compare window show the count of the open notes of each file
+  and folder (`.files-notes`, `localNoteCounts`). `localNoteHandlers` sends the window event
+  `LOCAL_NOTES_CHANGED` after each change, and both lists count again.
 - Updates of the app: `update-flow.ts` (checks 10 s after the start and every 6 h, only in the main
   window). Only a build with the public key checks: `scripts/build-dmg.sh --updater` merges
   `target/tauri.build.conf.json`, and `main.rs` registers the updater plugin only then. A local
@@ -190,6 +211,17 @@ Monaco. These notes hold what earlier sessions learned. Read them before you cha
   only with `.view-zones { z-index: 1 }`, and it acts on `mousedown`: Monaco takes the mouse after a press.
   Each side of a change needs a decision: taken (`applied`) or not taken (`rejected`, the ✕ buttons). A
   change is resolved when each side has one; then the bar `.merge-done` shows.
+- Layout modes (`layout-mode.ts`, unit tests): "wide" from 948 px, "medium" from 640 px, "narrow" below
+  (a side panel of another app). `applyLayout` in `shell.ts` places each part of `.top` in the grid with
+  `topGrid`, so a hidden part does not move the others into its cells. `<html data-layout>` names the mode;
+  the CSS of the smaller modes is under `[data-layout=...]` in `style.css`. Medium: no right column, the
+  Commit Details under the log (`logDetailsHeight`), no changed files. Narrow: one column; the left tabs
+  move above the workspace and get a Log tab (`showLogTab`); no Files tab; a click on a local change opens
+  the diff as a page (`layout.diffPage`, Back or Escape closes it) in one column (`DiffView.setInlineOnly`);
+  the toolbar keeps Update, Push, the branch and `tb-more`, which shows the other buttons in a second row.
+  The saved settings do not change with the mode. The `narrow` scenario tests 400, 320, 800 and 1600 px.
+  320 px is the least width of a window (`minWidth` in `tauri.conf.json`, and `open_window` in `main.rs`).
+  `showLeftTab(tab, false)` at the start keeps View › Left Panel off after a reload.
 - Windows (Compare, History, Review, Show Repository): `windows.ts`. A window calls
   `registerWindow(close, kind, show)`, and listens with `onRepoChange`. `watch.ts` calls
   `notifyRepoChange("files" | "repo")`.
@@ -275,6 +307,12 @@ Monaco. These notes hold what earlier sessions learned. Read them before you cha
   - "Copy Path" in a menu copies the absolute path. "Copy Relative Path" copies the path in the repository.
   - `copy.ts` removes the text selection on each press outside a text field. A row that prevents the
     press, or a `draggable` row, would keep an old selection, and Mod+C would copy that old text.
+- Go to File (`file-finder.ts`, the matcher `file-match.ts` with unit tests): double Shift or `Mod+Shift+O`
+  (`goToFile`) shows a search over the window. It finds a file of `worktree_files` by its name: the exact
+  name, then a name that starts with the query, contains it, or has its letters in order; a query with "/"
+  matches the whole path. Enter opens the file in the center panel (`fileFinderHooks.open`, set in
+  `files-flow.ts`). Double Shift is two presses of Shift alone within 400 ms; another key between them
+  stops it. The scenario is `go-to-file.mjs`.
 - Icons: add the Lucide file name to the glob and to `NAMES` in `ui/src/icons.ts`.
 - Trees of files: `buildTree`, `treeOrder`, `walkTree` in `file-tree.ts`.
   Unique short names of folders: `pathLabels` in `path-labels.ts`.
@@ -304,8 +342,8 @@ GITTOR_CONFIG_DIR=<scratch>/cfg target/debug/gittor-devserver ui/dist 5174 &
 CHROMIUM=/opt/pw-browsers/chromium ui/e2e/run-all.sh <scratch>/e2e
 ```
 
-- Rebuild the dev server (`cargo build -p gittor-devserver`) and the UI (`npm run build`) after a
-  change, then start the server again. It serves `ui/dist` as it was at the start.
+- Rebuild the dev server and the command line (`cargo build -p gittor-devserver -p gittor-service`)
+  and the UI (`npm run build`) after a change, then start the server again. It serves `ui/dist` as it was at the start.
 - Stop it with `pkill -x gittor-devserve` (the process name has 15 characters). Never use
   `pkill -f gittor-devserver`: the pattern matches your own shell, and the shell dies.
 - One scenario: `ui/e2e/make-demo-repo.sh <dir>` and then `node ui/e2e/<name>.mjs <dir> <shots>`.

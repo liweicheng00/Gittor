@@ -44,6 +44,11 @@ await page.waitForSelector(".dialog:has-text('Review Branch')");
 await page.click(".dialog-buttons button:has-text('Start Review')");
 await page.waitForSelector(".review-window .review-dir");
 await within("the review lists 4 files", async () => (await title()).includes("0/4 viewed"));
+// The box of a file is one step to the right of the box of its folder, under the boxes of the folders at its level.
+const boxX = (sel) => page.$eval(sel, (b) => Math.round(b.getBoundingClientRect().x));
+const fileX = (name) => boxX(`.review-window .review-file:has-text('${name}') input.review-viewed`);
+const [srcX, appX, modelX, notesX] = [await boxX(dirBox("src")), await boxX(dirBox("app")), await fileX("model.rs"), await fileX("notes.md")];
+check(`each level is one step to the right (${srcX}, ${appX}, ${modelX}, ${notesX})`, appX - srcX === 20 && modelX - appX === 20 && notesX === srcX);
 
 // The box of src marks its three files.
 await page.click(dirBox("src"));

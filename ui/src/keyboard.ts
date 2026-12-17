@@ -8,10 +8,13 @@ import { openInTerminal } from "./terminal-flow";
 import { showLocalHistory } from "./history-flow";
 import { isMac, type KeyAction, Keymap } from "./keymap";
 import { newBranchHere, undoLast } from "./operations";
-import { askForRepo, closeActiveTab, fetchAll, refresh, switchTab } from "./repo";
+import { closeActiveTab, fetchAll, refresh, switchTab } from "./repo";
+import { showProjectPicker } from "./welcome";
 import { settings } from "./settings";
 import { openSettings } from "./settings-flow";
-import { centerHooks, changes, commitPanel, diff, filesPanel, filterBar, log, worktreePanel, openBtn, showLeftTab, statusActivity, submodulePanel, toggleDiff } from "./shell";
+import { centerHooks, changes, commitPanel, diff, fileHost, filesPanel, filterBar, log, worktreePanel, openBtn, showLeftTab, statusActivity, submodulePanel, toggleDiff, diffShown } from "./shell";
+import { diffViewAt } from "./diff-view";
+import { showFileFinder } from "./file-finder";
 import { app } from "./state";
 import { pushBranch, updateBranch } from "./sync";
 import { resetZoom, zoomBy } from "./zoom";
@@ -40,14 +43,28 @@ const projectKeys = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => ({
   run: () => goToProject(n),
 }));
 for (const a of [
-  { id: "open", label: "Open Repository", defaults: ["Mod+O"], run: () => void askForRepo() },
+  { id: "open", label: "Open Repository", defaults: ["Mod+O"], run: () => showProjectPicker() },
   { id: "refresh", label: "Refresh", defaults: ["Mod+R", "F5"], run: () => void refresh() },
   { id: "fetch", label: "Fetch", defaults: [], run: () => app.view && void fetchAll() },
-  { id: "update", label: "Update the Current Branch", defaults: ["Mod+T"], run: () => app.view && void updateBranch() },
+  { id: "update", label: "Update Branch", defaults: ["Mod+T"], run: () => app.view && void updateBranch() },
   { id: "push", label: "Push", defaults: ["Mod+Shift+K"], run: () => app.view && void pushBranch() },
   { id: "newBranch", label: "New Branch", defaults: ["Mod+B"], run: () => app.view && void newBranchHere() },
-  { id: "undo", label: "Undo the Last Operation", defaults: ["Mod+Z"], run: () => app.view && void undoLast(), when: (t: HTMLElement) => !typing(t) },
-  { id: "filter", label: "Find in the Log (filter)", defaults: ["Mod+F"], run: () => { filterBar.text.focus(); filterBar.text.select(); }, when: (t: HTMLElement) => !t.closest(".monaco-editor") },
+  { id: "undo", label: "Undo", defaults: ["Mod+Z"], run: () => app.view && void undoLast(), when: (t: HTMLElement) => !typing(t) },
+  {
+    id: "filter",
+    label: "Find",
+    hint: "Find in the open file, or in the log filter.",
+    defaults: ["Mod+F"],
+    // A file that shows in the center panel, or a diff that has the focus, gets its find widget.
+    run: (t: HTMLElement) => {
+      const view = diffViewAt(t) ?? (fileHost.hidden ? undefined : diffViewAt(fileHost.querySelector(".diff")));
+      if (view) return view.find();
+      filterBar.text.focus();
+      filterBar.text.select();
+    },
+    when: (t: HTMLElement) => !t.closest(".monaco-editor"),
+  },
+  { id: "goToFile", label: "Go to File", hint: "Double Shift also opens it.", defaults: ["Mod+Shift+O"], run: () => void showFileFinder() },
   { id: "files", label: "Files Tab", defaults: ["Mod+`"], run: () => { showLeftTab("files"); filesPanel.focus(); } },
   {
     id: "branches",
@@ -58,7 +75,8 @@ for (const a of [
   },
   {
     id: "commit",
-    label: "Changes Tab (and the commit message)",
+    label: "Changes Tab",
+    hint: "Shows the Changes tab and puts the focus in the commit message.",
     defaults: ["Mod+2", "Mod+K"],
     run: () => {
       showLeftTab("commit");
@@ -70,7 +88,7 @@ for (const a of [
   { id: "reviews", label: "Reviews Tab", defaults: ["Mod+5"], run: () => showLeftTab("reviews") },
   {
     id: "submodules",
-    label: "Submodules (in the Changes tab)",
+    label: "Submodules",
     defaults: ["Mod+6"],
     run: () => {
       if (submodulePanel.el.hidden) return;
@@ -78,11 +96,12 @@ for (const a of [
       submodulePanel.focus();
     },
   },
-  { id: "diffPanel", label: "Diff Panel (show or hide)", defaults: [], run: () => toggleDiff() },
-  { id: "hideDiff", label: "Hide the Diff Panel", defaults: ["Escape"], run: () => toggleDiff(false), when: (t: HTMLElement) => !typing(t) && settings.showDiff },
+  { id: "diffPanel", label: "Toggle Diff Panel", defaults: [], run: () => toggleDiff() },
+  { id: "hideDiff", label: "Hide Diff Panel", defaults: ["Escape"], run: () => toggleDiff(false), when: (t: HTMLElement) => !typing(t) && diffShown() },
   {
     id: "closeProject",
-    label: "Close the File, or the Project Tab",
+    label: "Close Tab",
+    hint: "Closes the open file, or else the project tab.",
     defaults: ["Mod+W"],
     // An open file of the center panel closes first. Without one, the project tab closes.
     run: () => {
@@ -95,7 +114,7 @@ for (const a of [
   { id: "openInEditor", label: "Open in Editor", defaults: ["F4"], run: (t: HTMLElement) => app.view && openInEditorHere(t) },
   {
     id: "openProjectInEditor",
-    label: "Open the Editor (the repository, with the file in view)",
+    label: "Open in IDE",
     defaults: ["Mod+E", "Shift+F4"],
     run: (t: HTMLElement) => app.view && openProjectInEditor(t),
   },
@@ -103,20 +122,21 @@ for (const a of [
   { id: "localHistory", label: "Local History", defaults: [], run: () => app.view && showLocalHistory("") },
   { id: "nextTab", label: "Next Tab", defaults: ["Mod+PageDown"], run: () => nextTab(1) },
   { id: "previousTab", label: "Previous Tab", defaults: ["Mod+PageUp"], run: () => nextTab(-1) },
-  { id: "nextChange", label: "Next Change in the Diff", defaults: ["F7"], run: () => diff.goToDiff("next") },
-  { id: "previousChange", label: "Previous Change in the Diff", defaults: ["Shift+F7"], run: () => diff.goToDiff("previous") },
+  { id: "nextChange", label: "Next Change", defaults: ["F7"], run: () => diff.goToDiff("next") },
+  { id: "previousChange", label: "Previous Change", defaults: ["Shift+F7"], run: () => diff.goToDiff("previous") },
   { id: "nextFile", label: "Next File", defaults: ["Alt+ArrowDown"], run: () => (app.diffSource === "local" ? commitPanel.move(1) : changes.move(1)) },
   { id: "previousFile", label: "Previous File", defaults: ["Alt+ArrowUp"], run: () => (app.diffSource === "local" ? commitPanel.move(-1) : changes.move(-1)) },
   {
     id: "copyHash",
-    label: "Copy (the revision number, the path or the name of the selection)",
+    label: "Copy",
+    hint: "Copies the revision number, the path or the name of the selection.",
     defaults: ["Mod+C"],
     run: (t: HTMLElement) => void copyText(itemCopyText(t)),
     // A text selection and a text field keep the key: the browser copies the text.
     when: (t: HTMLElement) => !!itemCopyText(t),
   },
-  { id: "navigateBack", label: "Back (the file before)", defaults: isMac ? ["Mod+[", "Mod+Alt+ArrowLeft"] : ["Mod+Alt+ArrowLeft"], run: () => void navigate(-1) },
-  { id: "navigateForward", label: "Forward (the next file)", defaults: isMac ? ["Mod+]", "Mod+Alt+ArrowRight"] : ["Mod+Alt+ArrowRight"], run: () => void navigate(1) },
+  { id: "navigateBack", label: "Back", defaults: isMac ? ["Mod+[", "Mod+Alt+ArrowLeft"] : ["Mod+Alt+ArrowLeft"], run: () => void navigate(-1) },
+  { id: "navigateForward", label: "Forward", defaults: isMac ? ["Mod+]", "Mod+Alt+ArrowRight"] : ["Mod+Alt+ArrowRight"], run: () => void navigate(1) },
   { id: "zoomIn", label: "Zoom In", defaults: ["Mod+=", "Mod+Shift+="], run: () => zoomBy(1) },
   { id: "zoomOut", label: "Zoom Out", defaults: ["Mod+-"], run: () => zoomBy(-1) },
   { id: "zoomReset", label: "Actual Size", defaults: ["Mod+0"], run: () => resetZoom() },

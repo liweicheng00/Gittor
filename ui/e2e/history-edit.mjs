@@ -50,8 +50,8 @@ await page.waitForSelector(".log-row", { timeout: 30000 });
 await page.click(row("Mixed work"));
 await page.waitForSelector(fileOfCommit("z.txt"));
 await page.click(fileOfCommit("z.txt"), { button: "right" });
-await menu("Extract Selected Changes to Separate Commit");
-await page.waitForSelector(".dialog:has-text('Extract the changes of z.txt')");
+await menu("Extract to Commit");
+await page.waitForSelector(".dialog:has-text('Extract z.txt')");
 await page.fill(".dialog textarea", "Add z");
 await page.click(".dialog-buttons button:has-text('Extract')");
 await within("the new commit is after Mixed work", async () => git("log", "--format=%s", "-3") === "Top work\nAdd z\nMixed work");
@@ -80,9 +80,9 @@ git("commit", "-q", "-am", "fixup! Mixed work");
 await within("the fixup commit shows in the log", async () => (await page.$$eval(".log-row .subject-text", (els) => els.map((e) => e.textContent))).includes("fixup! Mixed work"));
 // The rebase starts at Mixed work: the commits below it are on origin/main, a protected branch.
 await page.click(row("Mixed work"), { button: "right" });
-await menu("Interactively Rebase from Here");
+await menu("Interactive Rebase");
 await page.waitForSelector(".rebase-row");
-check("the dialog says that it autosquashed", ((await page.textContent(".dialog")) ?? "").includes("Autosquash: 1"));
+check("the dialog says that it autosquashed", ((await page.getAttribute(".rebase-dialog .dialog-title .info-tip", "title")) ?? "").includes("Autosquash: 1"));
 const order = await page.$$eval(".rebase-row", (els) => els.map((e) => `${e.querySelector("select").value} ${e.querySelector(".rebase-subject").textContent}`));
 check("the fixup is a fixup right above Mixed work", JSON.stringify(order) === JSON.stringify(["pick Top work", "pick Add z", "fixup fixup! Mixed work", "pick Mixed work"]));
 check("the editor has the six actions", JSON.stringify(await page.$$eval(".rebase-row >> nth=0 >> option", (o) => o.map((x) => x.textContent))) === JSON.stringify(["Pick", "Reword", "Edit", "Squash", "Fixup", "Drop"]));
@@ -97,8 +97,8 @@ check("Mixed work has the fixed x", git("show", "HEAD~2:x.txt") === "x fixed");
 
 // Push All up to Here: only the commits up to Mixed work go to origin/main.
 await page.click(row("Mixed work"), { button: "right" });
-await menu("Push All up to Here");
-await page.waitForSelector(".dialog:has-text('Push Commits up to')");
+await menu("Push to Here");
+await page.waitForSelector(".dialog:has(.dialog-title .info-tip[title*='up to'])");
 check("the push lists only Mixed work", (await page.$$(".push-commit")).length === 1);
 await shot("he2-push-up-to");
 await page.click(".dialog-buttons button:has-text('Push')");
@@ -108,9 +108,10 @@ await within("origin/main is at Mixed work", async () => git("--git-dir", `${rep
 // The Rebase dialog shows its options. Fixup… showed the Changes tab.
 await page.click(".lp-tab[aria-label^='Branches']");
 await page.click(".group-header:has-text('Local') ~ .branch:has-text('fix/readme') >> nth=0", { button: "right" });
-await menu("Rebase main onto fix/readme");
-await page.waitForSelector(".dialog:has-text('Rebase main onto fix/readme')");
-const text = (await page.textContent(".dialog")) ?? "";
+await menu("Rebase onto fix/readme");
+await page.waitForSelector(".dialog:has-text('Rebase onto fix/readme')");
+// The flags are in the tooltips of the info icons.
+const text = (await page.$$eval(".dialog .info-tip", (els) => els.map((e) => e.getAttribute("title")).join(" "))) ?? "";
 check("the Rebase dialog has the options", ["--onto", "--update-refs", "--rebase-merges", "--keep-empty", "--autosquash"].every((o) => text.includes(o)));
 await shot("he3-rebase-dialog");
 await page.click(".dialog-buttons button:has-text('Cancel')");

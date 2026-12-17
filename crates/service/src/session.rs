@@ -190,7 +190,7 @@ impl Service {
                 let sink = self.events.clone();
                 let root = repo.root.display().to_string();
                 let on_change: watch::OnChange =
-                    Arc::new(move |c| sink.emit(events::Event::Watch { root: root.clone(), repo: c.repo, files: c.files }));
+                    Arc::new(move |c| sink.emit(events::Event::Watch { root: root.clone(), repo: c.repo, files: c.files, reviews: c.reviews }));
                 watch::RepoWatcher::start(&repo.root, &repo.git_dir(), &repo.common_dir(), Some(history.clone()), Some(on_change)).ok()
             });
         let mut s = Session { repo, topo, full, settings, view, details: HashMap::new(), head_node, on_head, watcher, history };

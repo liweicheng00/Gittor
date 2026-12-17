@@ -15,6 +15,7 @@ import { currentBranch, runOp } from "./operations";
 import { save, settings } from "./settings";
 import { globalPatterns } from "./ignore-patterns";
 import { isProtected } from "./protected";
+import { loadRemoteTags } from "./repo";
 import { openSettings } from "./settings-flow";
 import { commitPanel, diff, mod, pushBtn, updateBtn } from "./shell";
 import { stashChanges } from "./stash-flow";
@@ -45,7 +46,8 @@ export async function pushBranch(branch?: string, upTo?: string) {
   const branchName = info.branch;
   const retry =
     branchName === currentBranch() ? { label: "Update", run: () => void updateBranch().then((ok) => ok && void pushBranch(branchName)) } : undefined;
-  await runOp({ op: "push", branch: branchName, ...choice, ...(upTo ? { rev: upTo } : {}) }, `Pushing ${branchName}`, retry);
+  const out = await runOp({ op: "push", branch: branchName, ...choice, ...(upTo ? { rev: upTo } : {}) }, `Pushing ${branchName}`, retry);
+  if (out?.result.ok) void loadRemoteTags(choice.remote, true);
 }
 
 /**
@@ -66,12 +68,14 @@ export async function updateBranch(): Promise<boolean> {
   }
   const ff = await runOp({ op: "update", mode: "merge", options: { ffOnly: true, noFf: false } }, `Updating ${branch}`, undefined, "notFastForward");
   if (!ff) return false;
+  if (ff.result.ok) void loadRemoteTags(app.remoteTags?.remote, true);
   if (ff.result.ok || ff.errorKind !== "notFastForward") return ff.result.ok;
   const mode = await updateDialog(branch, upstream, settings.updateMode);
   if (!mode) return false;
   settings.updateMode = mode;
   save();
   const out = await runOp({ op: "update", mode }, `Updating ${branch}`);
+  if (out?.result.ok) void loadRemoteTags(app.remoteTags?.remote, true);
   return !!out?.result.ok;
 }
 
@@ -108,7 +112,7 @@ commitPanel.onFileMenu = (files, e) => {
   if (untracked.length) {
     items.push(
       { label: "Add to Git", action: () => void runOp({ op: "addFiles", paths: untracked.map((f) => f.change.path) }, "Adding files") },
-      { label: "Ignore in All Repositories…", action: () => void openSettings("ignore", globalPatterns(untracked.map((f) => f.change.path))) },
+      { label: "Ignore Globally…", action: () => void openSettings("ignore", globalPatterns(untracked.map((f) => f.change.path))) },
       { label: "Delete…", action: () => void deleteUnversioned(untracked) },
     );
   }
@@ -133,7 +137,7 @@ commitPanel.onFileMenu = (files, e) => {
 };
 commitPanel.onListMenu = (l, e) =>
   showMenu(e.clientX, e.clientY, [
-    { label: "Commit Only This Changelist", disabled: !l.changes.length || l.id === IGNORE_LIST, action: () => { commitPanel.includeOnly(l.id); commitPanel.focusMessage(); } },
+    { label: "Commit Only This", disabled: !l.changes.length || l.id === IGNORE_LIST, action: () => { commitPanel.includeOnly(l.id); commitPanel.focusMessage(); } },
     { separator: true },
     { label: "New Changelist…", action: () => void newChangeList() },
     { label: "Edit Changelist…", action: () => void editChangeList(l) },
@@ -141,10 +145,20 @@ commitPanel.onListMenu = (l, e) =>
     { separator: true },
     { label: "Stash Changelist…", disabled: !l.changes.length, action: () => void stashChanges(l.changes.flatMap((c) => (c.old_path ? [c.path, c.old_path] : [c.path])), false, l.name) },
     { label: "Rollback…", disabled: !l.changes.length, action: () => void rollback(l.changes.map((c) => ({ key: `f:${c.path}`, change: c, list: l.id }))) },
+    ...(l.id === IGNORE_LIST ? [{ separator: true } as const, { label: "Untrack Files…", disabled: !tracked(l).length, action: () => void untrack(tracked(l)) }] : []),
   ]);
+/** The files of a changelist that the index has: all but unversioned files and deletions of the index. */
+const tracked = (l: { changes: { status: string; path: string }[] }) => [...new Set(l.changes.filter((c) => c.status !== "?" && c.status !== "D").map((c) => c.path))];
+/** `git rm --cached`: the files leave the index and stay on disk. */
+async function untrack(paths: string[]) {
+  const what = paths.length === 1 ? paths[0] : `${paths.length} files`;
+  const text = `Remove ${what} from Git? The files stay on disk as unversioned files. A file that the last commit has shows as a deletion, which a commit of it removes from the repository.`;
+  if (!(await confirmDialog("Remove from Git", text, "Remove from Git"))) return;
+  await runOp({ op: "untrackFiles", paths }, "Removing files from Git");
+}
 commitPanel.onUnversionedMenu = (e) => {
   showMenu(e.clientX, e.clientY, [
-    { label: "Add All to Git", action: () => void api.localChanges().then((lc) => runOp({ op: "addFiles", paths: lc.unversioned }, "Adding files")) },
+    { label: "Add All", action: () => void api.localChanges().then((lc) => runOp({ op: "addFiles", paths: lc.unversioned }, "Adding files")) },
     { label: "Delete All…", action: () => void api.localChanges().then((lc) => deleteUnversioned(lc.unversioned.map((p) => ({ key: `u:${p}`, change: { status: "?", path: p, old_path: null }, list: null })))) },
   ]);
 };

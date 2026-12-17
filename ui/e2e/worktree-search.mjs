@@ -54,7 +54,21 @@ await within("the search finds a worktree by its branch", async () => same(await
 await shot("ws1-search");
 await page.fill(".worktree-search", "nothing-like-this");
 await within("no match shows a text", async () => (await names()).length === 0 && ((await page.textContent(".worktree-list")) ?? "").includes("No worktree matches"));
-await page.fill(".worktree-search", "");
+// The clear button empties the field, shows all worktrees, keeps the focus, and hides.
+check("the clear button shows while the field has text", await page.isVisible(".worktree-panel .search-clear"));
+await page.click(".worktree-panel .search-clear");
+await within("the clear button empties the field and shows all worktrees", async () => (await page.inputValue(".worktree-search")) === "" && (await names()).length === 3);
+check("the field keeps the focus", await page.$eval(".worktree-search", (e) => e === document.activeElement));
+check("the clear button hides with an empty field", !(await page.isVisible(".worktree-panel .search-clear")));
+// The search of the Branches tab has the clear button too.
+await page.keyboard.press("Control+1");
+await page.fill(".sidebar-search", "fix/d");
+await within("the Branches search shows its clear button", async () => await page.isVisible(".sidebar .search-clear"));
+await page.locator(".sidebar .sidebar-search-row").screenshot({ path: `${outDir}/ws1b-clear.png` });
+await page.click(".sidebar .search-clear");
+await within("the clear button empties the Branches search", async () => (await page.inputValue(".sidebar-search")) === "" && !(await page.isVisible(".sidebar .search-clear")));
+await page.keyboard.press("Control+3");
+await page.waitForSelector(".worktree-panel");
 
 // A star puts the worktree first.
 await page.hover(row(beta));

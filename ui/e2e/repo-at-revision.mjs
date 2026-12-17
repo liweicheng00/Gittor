@@ -52,7 +52,7 @@ await within("a plain commit has no parent choice", async () => !(await page.isV
 
 // Show Repository at Revision: the folders are closed at first; a click opens one; a file shows.
 await page.click(".log-row:has-text('Add folders')", { button: "right" });
-await page.click(".menu-item:has-text('Show Repository at Revision')");
+await page.click(".menu-item:has-text('Browse Repository')");
 await page.waitForSelector(".repo-browser-files .history-row");
 const files = git("ls-tree", "-r", "--name-only", "folders").split("\n").filter(Boolean);
 await within("the title counts the files", async () => ((await page.textContent(".merge-header")) ?? "").includes(`${files.length} files`));

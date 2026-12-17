@@ -82,7 +82,7 @@ await shot("m2-merge-window");
 // Accept Both: yours, then theirs.
 await page.click(".m-actions-conflict .m-action:text-is('Accept Both')");
 await page.waitForTimeout(500);
-check("all resolved", (await status()) === "All changes are resolved");
+check("all resolved", (await status()) === "All resolved");
 check("no bar is left", (await page.$$(".m-actions")).length === 0);
 await shot("m3-resolved");
 await page.click(".merge-footer button:has-text('Apply')");
@@ -105,12 +105,12 @@ await page.waitForTimeout(300);
 check("after ✕ on yours, theirs is still open", (await status()) === "1 change left, 1 conflict" && !(await doneBar()));
 // « takes theirs: each side has a decision now.
 await page.click(".merge-editor:nth-child(3) .m-glyph-left");
-await within("the conflict is resolved", async () => (await status()) === "All changes are resolved");
+await within("the conflict is resolved", async () => (await status()) === "All resolved");
 check("the done bar says that all conflicts are resolved", await doneBar());
 await shot("m3c-done");
 await page.click(".merge-done button:has-text('Apply')");
 // The last file: Gittor offers to continue the merge.
-await page.waitForSelector(".dialog:has-text('All Conflicts Are Resolved')", { timeout: 10000 });
+await page.waitForSelector(".dialog:has-text('All Resolved')", { timeout: 10000 });
 check("no conflicts left", git("diff", "--name-only", "--diff-filter=U") === "");
 check("README has the side note", readFileSync(`${repo}/README.md`, "utf8").includes("- side note"));
 await shot("m3b-continue");

@@ -12,7 +12,7 @@ use std::sync::Mutex;
 #[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum Event {
     /// The watcher counters of a repository went up; see `watch_state`.
-    Watch { root: String, repo: u64, files: u64 },
+    Watch { root: String, repo: u64, files: u64, reviews: u64 },
     /// The prompts that wait for an answer changed.
     Askpass { prompts: Vec<Prompt> },
 }

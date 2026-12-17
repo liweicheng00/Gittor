@@ -10,6 +10,8 @@ export const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
 export interface KeyAction {
   id: string;
   label: string;
+  /** An explanation of the action, in the tooltip of an info icon on the keymap page. */
+  hint?: string;
   /** The keys without user changes. */
   defaults: string[];
   run: (target: HTMLElement) => void;
