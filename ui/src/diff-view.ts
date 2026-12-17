@@ -123,7 +123,11 @@ export class DiffView {
   /** The texts of the two sides as they came, for Revert This Change. */
   private texts = { left: "", right: "" };
   /** The right side is the working tree: Revert This Change writes the file. Null turns it off. */
-  private onRevert: ((path: string, text: string, expected: string) => void) | null = null;
+  private onRevert: ((path: string, text: string, expected: string) => unknown) | null = null;
+  /** The writes of reverts, one after the other: each one expects the text that the one before wrote. */
+  private writes: Promise<unknown> = Promise.resolve();
+  /** A revert waits for its new diff. The buttons and the line numbers of the old diff are wrong then. */
+  private revertPending = false;
   private revertKey: monaco.editor.IContextKey<boolean>;
   private revertDeco: string[] = [];
   private revertGlyphs: { line: number; change: monaco.editor.ILineChange }[] = [];
@@ -266,35 +270,78 @@ export class DiffView {
 
   /**
    * The right side is the working tree: each change gets a revert button, and the menu gets Revert This
-   * Change. `fn` writes the new text of the file when the text on disk is still `expected`. Null turns
-   * it off. Call it before show().
+   * Change. `fn` writes the new text of the file when the text on disk is still `expected`, and loads the
+   * file again. Null turns it off. Call it before show().
    */
-  setRevert(fn: ((path: string, text: string, expected: string) => void) | null) {
+  setRevert(fn: ((path: string, text: string, expected: string) => unknown) | null) {
     this.onRevert = fn;
     this.renderRevert();
   }
 
   private revertChange(c: monaco.editor.ILineChange) {
-    if (!this.onRevert || !this.path) return;
+    if (!this.onRevert || !this.path || this.revertPending) return;
     const expected = this.texts.right;
     const text = revertChange(this.texts.left, expected, c);
-    // The diff shows the result at once. The write and the reload of the file come after it.
-    this.editRight(text);
-    this.onRevert(this.path, text, expected);
-  }
-
-  /** Puts a new text into the right model in place: only the lines that change get new text. */
-  private editRight(text: string) {
-    const m = this.editor.getModel()?.modified;
-    if (!m) return;
-    const [before, after] = [m.getLinesContent(), text.split(/\r?\n/)];
-    const hunks = lineHunks(before, after, diffLines);
-    if (hunks.length) {
-      const edits = rangeEdits(before, after, hunks).map((e) => ({ range: new monaco.Range(e.startLine, e.startColumn, e.endLine, e.endColumn), text: e.text }));
-      m.pushEditOperations([], edits, () => null);
-    }
+    // The diff shows the result first. The write and the reload of the file come after the paint of the
+    // new diff: the request of a large file holds the page for a moment.
+    const [revert, path] = [this.onRevert, this.path];
+    const count = this.editor.getLineChanges()?.length ?? 0;
+    this.revertPending = true;
+    const shown = this.nextDiff(count).then(() => {
+      this.revertPending = false;
+      return new Promise((r) => requestAnimationFrame(() => setTimeout(r)));
+    });
+    this.writes = Promise.all([this.writes, shown]).then(() => revert(path, text, expected)).catch(() => undefined);
+    this.revertInModel(c);
     this.texts = { ...this.texts, right: text };
     this.recomputeDiff();
+  }
+
+  /**
+   * Puts the lines of the left side of a change into the right model, in place of the lines of the right
+   * side. The edit touches the lines of the change only, also in a large file. A reload of the file
+   * corrects a difference at the end of the file, for example the last line end.
+   */
+  private revertInModel(c: monaco.editor.ILineChange) {
+    const model = this.editor.getModel();
+    if (!model) return;
+    const [o, m] = [model.original, model.modified];
+    const from: string[] = [];
+    if (c.originalEndLineNumber > 0) for (let i = c.originalStartLineNumber; i <= c.originalEndLineNumber; i++) from.push(o.getLineContent(i));
+    const text = from.join("\n");
+    const end = (line: number) => m.getLineMaxColumn(line);
+    let range: monaco.Range;
+    let insert = text;
+    if (c.modifiedEndLineNumber === 0) {
+      // The right side has no lines here: the lines of the left side go after the line.
+      const line = c.modifiedStartLineNumber;
+      if (line === 0) [range, insert] = [new monaco.Range(1, 1, 1, 1), text + "\n"];
+      else [range, insert] = [new monaco.Range(line, end(line), line, end(line)), "\n" + text];
+    } else if (c.originalEndLineNumber === 0) {
+      // The left side has no lines here: the lines of the right side go away, with one line end.
+      const [first, last] = [c.modifiedStartLineNumber, c.modifiedEndLineNumber];
+      if (last < m.getLineCount()) range = new monaco.Range(first, 1, last + 1, 1);
+      else if (first > 1) range = new monaco.Range(first - 1, end(first - 1), last, end(last));
+      else range = new monaco.Range(1, 1, last, end(last));
+      insert = "";
+    } else range = new monaco.Range(c.modifiedStartLineNumber, 1, c.modifiedEndLineNumber, end(c.modifiedEndLineNumber));
+    m.pushEditOperations([], [{ range, text: insert }], () => null);
+  }
+
+  /** Resolves when the diff has another number of changes than `count`, or after one second. */
+  private nextDiff(count: number): Promise<void> {
+    return new Promise((resolve) => {
+      const timer = setTimeout(done, 1000);
+      const sub = this.editor.onDidUpdateDiff(() => {
+        const changes = this.editor.getLineChanges();
+        if (changes && changes.length !== count) done();
+      });
+      function done() {
+        clearTimeout(timer);
+        sub.dispose();
+        resolve();
+      }
+    });
   }
 
   /** Toggles between two equal limits of the diff time. */
@@ -969,7 +1016,10 @@ export class DiffView {
     this.editorMode = "diff";
     this.host.hidden = false;
     this.singleHost.hidden = true;
-    this.editor.setModel({ original: monaco.editor.createModel(a, lang), modified: monaco.editor.createModel(b, lang) });
+    const modified = monaco.editor.createModel(b, lang);
+    // The colors of brackets parse the whole file again after each edit: too slow for a large file.
+    this.editor.updateOptions({ bracketPairColorization: { enabled: modified.getLineCount() <= LARGE_FILE_LINES } });
+    this.editor.setModel({ original: monaco.editor.createModel(a, lang), modified });
     // A diff of the old models can still run in the worker. It fails with "no diff result available"
     // when its models are gone, so they go a little later.
     if (old) setTimeout(() => {
@@ -984,6 +1034,9 @@ export class DiffView {
     }
   }
 }
+
+/** From this number of lines, a file shows without the colors of brackets. */
+const LARGE_FILE_LINES = 20000;
 
 export function languageFor(path: string): string | undefined {
   const name = path.slice(path.lastIndexOf("/") + 1).toLowerCase();

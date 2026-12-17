@@ -110,6 +110,24 @@ await page.click(`${win} .revert-glyph >> nth=0`);
 await within("long.txt leaves the list", async () => !(((await page.textContent(`${win} .compare-files`)) ?? "").includes("long.txt")));
 check("a file still shows in the diff", ((await page.textContent(`${win} .diff-title`)) ?? "").trim() !== "");
 
+// Two reverts in a row: the second click comes before the first write ends. The writes go in order, so
+// each one finds the text that it expects.
+const lines = original.split("\n");
+const mid = Math.floor(lines.length / 2);
+const threeChanges = ["// one", ...lines.slice(0, mid), "// two", ...lines.slice(mid), "// three"].join("\n");
+writeFileSync(`${repo}/parser.rs`, threeChanges);
+await within("parser.rs comes back to the list", async () => ((await page.textContent(`${win} .compare-files`)) ?? "").includes("parser.rs"), 10000);
+await page.click(`${win} .compare-file:has-text('parser.rs')`);
+await within("parser.rs has three changes", async () => (await glyphs()).length === 3);
+await page.click(`${win} .revert-glyph >> nth=0`);
+await within("the diff shows the first revert at once", async () => (await glyphs()).length === 2, 2000);
+await page.click(`${win} .revert-glyph >> nth=0`);
+await within("the diff shows the second revert", async () => (await glyphs()).length === 1, 2000);
+const expected = [...lines.slice(0, mid), ...lines.slice(mid), "// three"].join("\n");
+await within("both reverts reach the file", async () => read("parser.rs") === expected);
+check("no error toast", (await page.$(".toast.error")) === null);
+writeFileSync(`${repo}/parser.rs`, original);
+
 // A whole file: NOTES.txt is not on main, so Revert deletes it.
 await page.click(`${win} .compare-file:has-text('NOTES.txt')`, { button: "right" });
 await shot("cr2-file-menu");

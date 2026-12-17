@@ -393,8 +393,6 @@ export async function openCompare(leftRef: string, rightRef: string, cb: Compare
     else message(sameText);
   };
 
-  /** The reverts that wait for their write. */
-  let writes: Promise<void> = Promise.resolve();
   /** The commits that the window shows, to skip a draw of the same commits. */
   let commitsKey = "";
   /** Loads the commits and the files. `quiet` is a reload after a change outside the app: what shows
@@ -434,15 +432,12 @@ export async function openCompare(leftRef: string, rightRef: string, cb: Compare
       const leftName = fromBase ? `the common ancestor ${cmp.base?.slice(0, 8) ?? ""}` : left;
       const leftRev = fromBase && cmp.base ? cmp.base : cmp.left;
       // A change of the working tree can go back to the left side.
-      // The diff shows a revert at once. The writes go one after the other, because each one expects
-      // the text that the one before wrote. A write that fails loads the file again from the disk.
+      // The diff shows a revert at once. A write that fails loads the file again from the disk.
       d.setRevert(
         worktree
-          ? (p, text, expected) => {
-              writes = writes.then(async () => {
-                await cb.writeFile(p, text, expected);
-                await refreshFiles(p);
-              });
+          ? async (p, text, expected) => {
+              await cb.writeFile(p, text, expected);
+              await refreshFiles(p);
             }
           : null,
       );

@@ -73,7 +73,7 @@ export async function showLocalDiff(f: LocalFile, refresh = false) {
     diff.setListHunks(hunks.filter((x) => x.list !== f.list).map((x) => ({ start: x.newStart, lines: x.newLines, label: names.get(x.list) ?? x.list })));
     diff.setMoveChange(f.list !== null && text && f.change.status === "M" ? (line, at) => moveChangeMenu(f, line, at) : null);
     // Revert This Change rolls back one change of the file to HEAD.
-    diff.setRevert(text && f.change.status === "M" ? (p, t, expected) => void runOp({ op: "writeFile", path: p, text: t, expected }, `Rolling back a change of ${p}`) : null);
+    diff.setRevert(text && f.change.status === "M" ? (p, t, expected) => runOp({ op: "writeFile", path: p, text: t, expected }, `Rolling back a change of ${p}`) : null);
     // The notes on the local changes are in the Compare window (a double click), not here.
     diff.show(change, pair.left, pair.right);
   } catch (e) {
