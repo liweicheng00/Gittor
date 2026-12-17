@@ -69,8 +69,22 @@ export const currentBranch = () => app.repoState?.branch ?? app.view?.head?.repl
 
 export async function checkoutBranch(b: BranchInfo) {
   if (b.kind === "tag") return checkoutCommit(b.oid, b.name);
+  // Git refuses a branch that another worktree has checked out. Gittor opens that worktree instead.
+  const local = b.kind === "remote" ? b.name.slice(b.name.indexOf("/") + 1) : b.name;
+  const other = await worktreeOf(local);
+  if (other) {
+    await openRepo(other.path);
+    toast(`Opened the worktree of ${local}`);
+    return;
+  }
   // The checkout of a remote branch fetches it first.
   await runOp({ op: "checkout", target: b.name, kind: b.kind }, b.kind === "remote" ? `Fetching and checking out ${b.name}` : `Checking out ${b.name}`);
+}
+
+/** The other worktree that has the local branch checked out, if any. */
+async function worktreeOf(branch: string): Promise<Worktree | undefined> {
+  const list = await api.worktrees().catch(() => [] as Worktree[]);
+  return list.find((w) => !w.current && w.branch === branch && !w.prunable);
 }
 
 export async function checkoutCommit(oid: string, label = short(oid)) {
