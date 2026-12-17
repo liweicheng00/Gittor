@@ -176,6 +176,13 @@ Monaco. These notes hold what earlier sessions learned. Read them before you cha
   of the file, publish it there again (the Artifact tool with that `url`), and set `updated` in `DOC`.
   The owner will record the videos on a Mac: this container has no GPU, and the dark gradients of the
   glass themes show steps here.
+  The brand film is `scripts/video/film` (`film.sh`): an advertisement of the idea, not a tour of the
+  features. `film.html` draws any moment with `window.seek(seconds)`, with no clock, and
+  `film-render.mjs` takes one picture for each frame, so each run gives the same film. The graph of the
+  first part is drawn by the page; the app shows in real pictures of `film-shots.mjs` (three times the
+  pixels, the theme Ember, the repository of `make-film-repo.sh`). The camera of each card goes from
+  the whole window to a part of it, because the owner found the text of the app too small. The cuts are
+  on the bars of the music (80 beats in a minute, a bar is 3 s).
   Give `shorts.sh` a work dir with a short path (`SHORTS_WORK`), because the worktree dialog shows it. Do not use a symbolic link: the tab then shows `work/rustcalc`, not `rustcalc`.
 - CI: `.github/workflows/ci.yml` runs the tests, clippy, the types, the unit tests and all UI
   scenarios on each push to main, the scenarios in 4 parts on 4 machines. Failed scenarios run once

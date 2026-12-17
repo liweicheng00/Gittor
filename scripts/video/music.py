@@ -4,7 +4,7 @@
     python3 music.py <spec.json> <out.wav>
 
 The spec: {"duration": seconds, "end": the start of the end card, "accents": [seconds, ...],
-"style": "pulse" | "lofi" | "drive"}. The tempo changes a little so that a bar starts at "end": the
+"style": "pulse" | "lofi" | "drive", "quiet": [bars without drums and bass, from 0]}. The tempo changes a little so that a bar starts at "end": the
 last chord comes with the end card. A soft note marks each accent.
 """
 import json
@@ -140,7 +140,9 @@ def compose(spec):
     for b in range(bars):
         t0 = b * 4 * beat
         root, chord = CHORDS[b % 4]
-        full = b >= 1  # The first bar is thin: the drums and the bass start at bar 2.
+        # The first bar is thin: the drums and the bass start at bar 2. A bar of "quiet" is thin too,
+        # for a calm part of the video.
+        full = b >= 1 and b not in spec.get("quiet", [])
         for m in chord[:3]:
             wet.add(pad(m, 4 * beat + 0.4), t0, 0.035)
         if style["arp"]:
@@ -162,7 +164,7 @@ def compose(spec):
         for at in style["snare"]:
             dry.add(snare(), t0 + at * beat, 0.16)
             wet.add(snare(), t0 + at * beat, 0.05)
-        if b >= 2:
+        if b >= 2 and b - 1 not in spec.get("quiet", []):
             n = 4 * style["hats"]
             for i in range(n):
                 off = swing if i % 2 else 0.0

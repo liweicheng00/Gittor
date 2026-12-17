@@ -1,0 +1,429 @@
+<!doctype html>
+<!-- The brand film of Gittor: one page that draws any moment of the film. film-render.mjs calls
+     window.seek(seconds) for each frame and takes a picture. Nothing here follows the clock, so each
+     frame is the same in each run. The pictures of the app come from film-shots.mjs (window.FILM). -->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  :root { --night: #120c0e; --ink: #fff4ea; --a: #ffd25c; --b: #ff9a4d; --c: #ff5c6c; --d: #e04cd0; }
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: var(--night); }
+  body { font-family: "Inter Display", "Inter", system-ui, sans-serif; color: var(--ink); }
+  .layer { position: absolute; inset: 0; overflow: hidden; }
+  #nebula i { position: absolute; border-radius: 50%; }
+  #graph { position: absolute; inset: 0; }
+  .card { perspective: 2400px; opacity: 0; }
+  .tilt { position: absolute; inset: 0; transform-style: preserve-3d; }
+  .win { position: absolute; left: 0; top: 0; width: 1440px; height: 900px; transform-origin: 0 0; border-radius: 12px;
+    background-size: 100% 100%; box-shadow: 0 0 0 1px rgba(255, 167, 102, 0.35), 0 40px 120px rgba(0, 0, 0, 0.7), 0 0 90px rgba(255, 92, 108, 0.22); }
+  .win.b { opacity: 0; }
+  .ring { position: absolute; border-radius: 10px; border: 2px solid var(--a); box-shadow: 0 0 24px var(--b), inset 0 0 18px rgba(255, 154, 77, 0.35); opacity: 0; }
+  .scrim { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(14, 9, 10, 0.97) 0, rgba(14, 9, 10, 0.92) 30%, rgba(14, 9, 10, 0) 50%); }
+  .text { position: absolute; font-weight: 900; letter-spacing: -0.035em; line-height: 0.98; white-space: nowrap; }
+  .text span { display: inline-block; opacity: 0; will-change: transform; }
+  .text .g { background: linear-gradient(90deg, var(--a), var(--b) 45%, var(--c) 80%, var(--d)); -webkit-background-clip: text; background-clip: text; color: transparent; padding-bottom: 0.12em; }
+  .head { left: 110px; top: 410px; font-size: 108px; }
+  .kicker { position: absolute; left: 116px; top: 356px; font: 600 24px/1 "Inter", sans-serif; letter-spacing: 0.28em; color: var(--b); opacity: 0; }
+  .rule { position: absolute; left: 116px; top: 660px; height: 4px; width: 0; border-radius: 2px; background: linear-gradient(90deg, var(--a), var(--c), var(--d)); box-shadow: 0 0 18px var(--b); }
+  #t1, #t2 { left: 130px; top: 380px; font-size: 104px; }
+  #t3 { left: 0; right: 0; top: 400px; text-align: center; font-size: 168px; }
+  #t5 { left: 0; right: 0; top: 150px; text-align: center; font-size: 132px; }
+  #count { position: absolute; left: 134px; top: 720px; font: 500 30px/1.5 "JetBrains Mono", "DejaVu Sans Mono", monospace; color: #ffc9a3; opacity: 0; letter-spacing: 0.02em; }
+  #count b { color: var(--ink); font-weight: 700; font-size: 54px; letter-spacing: -0.02em; }
+  #dim { background: radial-gradient(ellipse 52% 40% at 50% 50%, rgba(14, 9, 10, 0.82), rgba(14, 9, 10, 0)); opacity: 0; }
+  #fan { perspective: 2000px; opacity: 0; }
+  #fan .mini { position: absolute; left: 0; top: 0; width: 1440px; height: 900px; transform-origin: 0 0; border-radius: 12px; background-size: 100% 100%;
+    box-shadow: 0 0 0 2px rgba(255, 167, 102, 0.4), 0 60px 140px rgba(0, 0, 0, 0.75); }
+  #logo { opacity: 0; }
+  #logo img { position: absolute; left: 860px; top: 250px; width: 200px; height: 200px; border-radius: 44px; box-shadow: 0 0 80px rgba(255, 154, 77, 0.5); }
+  #burst { position: absolute; left: 960px; top: 350px; width: 0; height: 0; border-radius: 50%; border: 3px solid var(--a); transform: translate(-50%, -50%); opacity: 0; }
+  #name { left: 0; right: 0; top: 486px; text-align: center; font-size: 188px; }
+  #tag { position: absolute; left: 0; right: 0; top: 720px; text-align: center; font: 500 46px/1.2 "Inter", sans-serif; color: #ffd9bd; letter-spacing: -0.01em; opacity: 0; }
+  #url { position: absolute; left: 0; right: 0; top: 820px; text-align: center; font: 500 30px/1.2 "Inter", sans-serif; color: #c99a80; letter-spacing: 0.02em; opacity: 0; }
+  #wipe { position: absolute; top: -200px; width: 10px; height: 1500px; background: linear-gradient(180deg, var(--a), var(--c), var(--d)); box-shadow: 0 0 40px 8px var(--b); opacity: 0; transform-origin: 50% 50%; }
+  #flash { background: radial-gradient(ellipse at 50% 50%, #fff1d6, #ff9a4d 45%, rgba(255, 92, 108, 0) 75%); opacity: 0; mix-blend-mode: screen; }
+  #vignette { background: radial-gradient(ellipse at 50% 50%, rgba(0, 0, 0, 0) 55%, rgba(0, 0, 0, 0.55) 100%); }
+  #black { background: #000; opacity: 0; }
+</style>
+</head>
+<body>
+<div class="layer" id="nebula"><i></i><i></i><i></i><i></i></div>
+<canvas id="graph" width="1920" height="1080"></canvas>
+<div class="layer" id="dim"></div>
+<div class="layer" id="intro">
+  <div class="text" id="t1"></div>
+  <div class="text" id="t2"></div>
+  <div id="count"><b>0</b> commits<br><span>1 branch</span></div>
+  <div class="text" id="t3"></div>
+</div>
+<div class="layer card" id="c1"><div class="tilt"><div class="win a"></div><div class="ring"></div></div><div class="scrim"></div><div class="kicker">01</div><div class="text head"></div><div class="rule"></div></div>
+<div class="layer card" id="c2"><div class="tilt"><div class="win a"></div><div class="ring"></div></div><div class="scrim"></div><div class="kicker">02</div><div class="text head"></div><div class="rule"></div></div>
+<div class="layer card" id="c3"><div class="tilt"><div class="win a"></div><div class="win b"></div><div class="ring"></div></div><div class="scrim"></div><div class="kicker">03</div><div class="text head"></div><div class="rule"></div></div>
+<div class="layer card" id="c4"><div class="tilt"><div class="win a"></div><div class="ring"></div></div><div class="scrim"></div><div class="kicker">04</div><div class="text head"></div><div class="rule"></div></div>
+<div class="layer" id="fan"><div class="mini"></div><div class="mini"></div><div class="mini"></div><div class="mini"></div></div>
+<div class="layer" id="outro"><div class="text" id="t5"></div></div>
+<div class="layer" id="logo"><div id="burst"></div><img id="icon"><div class="text" id="name"></div><div id="tag">The git client for the age of agents</div><div id="url">Download for macOS&nbsp;&nbsp;·&nbsp;&nbsp;liweicheng00.github.io/Gittor</div></div>
+<div id="wipe"></div>
+<div class="layer" id="flash"></div>
+<div class="layer" id="vignette"></div>
+<div class="layer" id="black"></div>
+
+<script>
+  // ---- The plan of the film, in seconds. A bar of the music is 3 s (80 beats in a minute); each part
+  // starts on a bar or on its middle.
+  const CUT = { grow: 0, rush: 6, pivot: 12, see: 15, review: 19.5, rewrite: 24, safe: 27, undo: 30, yours: 33, logo: 36, end: 42 };
+  const FILM = window.FILM ?? { dir: "shots", icon: "icon.png", focus: {} };
+  const F = Object.assign({ log: { x: 284, y: 225, w: 792, h: 22 }, review: { x: 1097, y: 166, w: 300, h: 68 }, rebase: { x: 340, y: 162, w: 760, h: 284 }, safe: { x: 964, y: 810, w: 460, h: 54 }, undo: { x: 1156, y: 822, w: 268, h: 42 } }, FILM.focus);
+  const mid = (f) => ({ x: f.x + f.w / 2, y: f.y + f.h / 2 });
+
+  // ---- Small tools.
+  const $ = (s, root = document) => root.querySelector(s);
+  const clamp = (x, a = 0, b = 1) => (x < a ? a : x > b ? b : x);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const E = {
+    lin: (t) => t, out: (t) => 1 - (1 - t) ** 3, in: (t) => t ** 3,
+    io: (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2),
+    expo: (t) => (t >= 1 ? 1 : 1 - 2 ** (-10 * t)),
+    back: (t) => 1 + 2.70158 * (t - 1) ** 3 + 1.70158 * (t - 1) ** 2,
+    spring: (t) => (t <= 0 ? 0 : t >= 1 ? 1 : 2 ** (-9 * t) * Math.sin(((t * 9 - 0.75) * 2 * Math.PI) / 3) + 1),
+  };
+  /** The progress from 0 to 1 between two times, with an easing. */
+  const p = (t, a, b, e = E.out) => e(clamp((t - a) / (b - a)));
+  const rng = (seed) => () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+
+  /** Fills a text block: one line for each item, one span for each word. "*" marks a word with the gradient. */
+  function words(el, lines) {
+    el.innerHTML = lines.map((line) => line.split(" ").map((w) => (w.startsWith("*") ? `<span class="g">${w.slice(1)}</span>` : `<span>${w}</span>`)).join(" ")).join("<br>");
+    return [...el.querySelectorAll("span")];
+  }
+  /** Words come up one after the other from `tin`, and leave together before `tout`. */
+  function type(spans, t, tin, tout, step = 0.07) {
+    const out = p(t, tout - 0.32, tout, E.in);
+    spans.forEach((s, i) => {
+      const a = p(t, tin + i * step, tin + i * step + 0.6, E.expo);
+      s.style.opacity = a * (1 - out);
+      s.style.transform = `translateY(${(1 - a) * 54 - out * 40}px)`;
+      s.style.filter = a < 1 || out > 0 ? `blur(${((1 - a) * 12 + out * 8).toFixed(1)}px)` : "none";
+    });
+  }
+
+  const texts = {
+    t1: words($("#t1"), ["Every change", "leaves *a *mark."]),
+    t2: words($("#t2"), ["Now they come", "*faster than", "you can read."]),
+    t3: words($("#t3"), ["Take the", "*history *back."]),
+    c1: words($("#c1 .head"), ["*See", "it all."]),
+    c2: words($("#c2 .head"), ["*Review", "every line."]),
+    c3: words($("#c3 .head"), ["*Rewrite", "without fear."]),
+    c4: words($("#c4 .head"), ["*Undo", "anything."]),
+    t5: words($("#t5"), ["Nothing leaves", "*your *machine."]),
+    name: (() => { $("#name").innerHTML = [..."Gittor"].map((c) => `<span>${c}</span>`).join(""); return [...$("#name").querySelectorAll("span")]; })(),
+  };
+  const shot = (name) => `url("${FILM.dir}/${name}.png")`;
+  $("#c1 .win").style.backgroundImage = shot("log");
+  $("#c2 .win").style.backgroundImage = shot("review");
+  $("#c3 .win.a").style.backgroundImage = shot("rebase");
+  $("#c3 .win.b").style.backgroundImage = shot("safe");
+  $("#c4 .win").style.backgroundImage = shot("undo");
+  [...document.querySelectorAll("#fan .mini")].forEach((m, i) => (m.style.backgroundImage = shot(["log", "review", "rebase", "undo"][i])));
+  $("#icon").src = FILM.icon;
+
+  // ---- The background: four lights that drift a little.
+  const lights = [["#ffd25c", 0.2, 0.22, 900, 0.17], ["#ff5c6c", 0.84, 0.2, 1000, 0.2], ["#e04cd0", 0.7, 0.95, 1100, 0.15], ["#ff9a4d", 0.1, 0.9, 800, 0.13]];
+  const lightEls = [...document.querySelectorAll("#nebula i")];
+  function nebula(t, gain) {
+    lightEls.forEach((el, i) => {
+      const [color, x, y, size, alpha] = lights[i];
+      const px = x * 1920 + Math.sin(t * 0.21 + i * 1.7) * 70;
+      const py = y * 1080 + Math.cos(t * 0.17 + i * 2.3) * 50;
+      el.style.cssText = `left:${px - size / 2}px;top:${py - size / 2}px;width:${size}px;height:${size}px;opacity:${alpha * gain};background:radial-gradient(circle, ${color}, transparent 68%)`;
+    });
+  }
+
+  // ---- The commit graph of the first part: lanes that start and end, drawn up to a head row.
+  const ROWS = 330, GAP = 46, ROW = 52, COLORS = ["#ffd25c", "#ff9a4d", "#ff5c6c", "#e04cd0", "#ffb38a", "#ff7a59", "#f7a8ff"];
+  const lanes = [{ slot: 0, s: 0, e: ROWS, from: -1, to: -1, color: COLORS[0] }];
+  (() => {
+    const r = rng(11), busy = [];
+    lanes.push({ slot: 1, s: 3, e: 7, from: 0, to: 0, color: COLORS[2] });
+    busy[1] = 8;
+    for (let row = 8; row < ROWS - 8; row++) {
+      const chance = Math.min(0.62, 0.1 + row / 210);
+      for (let tries = 0; tries < 2; tries++) {
+        if (r() > chance) continue;
+        const max = Math.min(16, 2 + Math.floor(row / 9));
+        let slot = 1;
+        while (slot <= max && (busy[slot] ?? 0) > row) slot++;
+        if (slot > max) continue;
+        const len = 4 + Math.floor(r() * 13);
+        lanes.push({ slot, s: row, e: Math.min(ROWS - 2, row + len), from: slot <= 2 ? 0 : slot - 2, to: r() < 0.75 ? (slot <= 2 ? 0 : slot - 2) : -1, color: COLORS[1 + Math.floor(r() * (COLORS.length - 1))] });
+        busy[slot] = row + len + 2;
+      }
+    }
+  })();
+  const offset = (slot) => (slot === 0 ? 0 : (slot % 2 ? 1 : -1) * Math.ceil(slot / 2) * GAP);
+  const nodeAt = (lane, row) => lane.slot === 0 || ((row * 7 + lane.slot * 13) % 5 < 3);
+  const ctx = $("#graph").getContext("2d");
+
+  function drawGraph({ head, zoom, chaos, cx, alpha, lift = 0, nodes = true }) {
+    if (alpha <= 0) return;
+    const camRow = Math.max(0, head - 430 / (ROW * zoom));
+    const wide = lerp(zoom, 1, 0.8);
+    const X = (slot, row) => cx + offset(slot) * wide * (1 + chaos * 0.35) + chaos * (Math.sin(row * 0.19 + slot * 0.42) * 58 + Math.sin(row * 0.071 + slot * 0.23) * 96 + Math.sin(row * 0.47 + slot * 1.9) * 14);
+    const Y = (row) => 760 - (row - camRow) * ROW * zoom + lift;
+    const top = camRow + 780 / (ROW * zoom) + 2, bottom = camRow - 340 / (ROW * zoom) - 2;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.globalCompositeOperation = "lighter";
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    for (const lane of lanes) {
+      if (lane.s > head || lane.e < bottom || lane.s > top) continue;
+      const end = Math.min(lane.e, head);
+      ctx.beginPath();
+      const first = Math.max(lane.s, Math.floor(bottom));
+      if (lane.from >= 0 && first === lane.s) {
+        const x0 = X(lane.from, lane.s - 3), y0 = Y(lane.s - 3), x1 = X(lane.slot, lane.s), y1 = Y(lane.s);
+        ctx.moveTo(x0, y0);
+        ctx.bezierCurveTo(x0, (y0 + y1) / 2, x1, (y0 + y1) / 2, x1, y1);
+      } else ctx.moveTo(X(lane.slot, first), Y(first));
+      for (let row = first + 1; row <= Math.floor(end); row++) ctx.lineTo(X(lane.slot, row), Y(row));
+      if (end > Math.floor(end)) ctx.lineTo(X(lane.slot, end), Y(end));
+      if (lane.to >= 0 && head >= lane.e + 3) {
+        const x0 = X(lane.slot, lane.e), y0 = Y(lane.e), x1 = X(lane.to, lane.e + 3), y1 = Y(lane.e + 3);
+        ctx.bezierCurveTo(x0, (y0 + y1) / 2, x1, (y0 + y1) / 2, x1, y1);
+      }
+      ctx.strokeStyle = lane.color;
+      ctx.shadowColor = lane.color;
+      ctx.shadowBlur = 18;
+      ctx.lineWidth = Math.max(1.6, 3.4 * Math.sqrt(zoom));
+      ctx.stroke();
+    }
+    ctx.globalCompositeOperation = "source-over";
+    for (const lane of nodes ? lanes : []) {
+      const end = Math.min(lane.e, Math.floor(head));
+      for (let row = Math.max(lane.s, Math.ceil(bottom)); row <= end && row <= top; row++) {
+        if (!nodeAt(lane, row)) continue;
+        const pop = lane.slot === 0 ? E.back(clamp((head - row) * 2.2)) : clamp((head - row) * 3);
+        ctx.beginPath();
+        ctx.arc(X(lane.slot, row), Y(row), Math.max(2.4, 7.5 * zoom) * pop, 0, 2 * Math.PI);
+        ctx.fillStyle = "#1c1214";
+        ctx.shadowBlur = 0;
+        ctx.fill();
+        ctx.lineWidth = Math.max(1.4, 3 * zoom);
+        ctx.strokeStyle = lane.color;
+        ctx.shadowColor = lane.color;
+        ctx.shadowBlur = 14;
+        ctx.stroke();
+      }
+    }
+    // The newest commit: a bright point at the head of the first lane.
+    const hx = X(0, head), hy = Y(head);
+    const glow = ctx.createRadialGradient(hx, hy, 0, hx, hy, 90 * Math.max(zoom, 0.6));
+    glow.addColorStop(0, "rgba(255, 236, 190, 0.95)");
+    glow.addColorStop(0.2, "rgba(255, 170, 90, 0.45)");
+    glow.addColorStop(1, "rgba(255, 92, 108, 0)");
+    ctx.globalCompositeOperation = "lighter";
+    ctx.fillStyle = glow;
+    ctx.shadowBlur = 0;
+    ctx.fillRect(hx - 120, hy - 120, 240, 240);
+    ctx.restore();
+  }
+
+  /** The lines of the end: they come from the edges and meet at the icon. */
+  function drawConverge(k, alpha) {
+    if (alpha <= 0 || k <= 0) return;
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    ctx.globalAlpha = alpha;
+    ctx.lineCap = "round";
+    const from = [[-40, 160], [-40, 820], [520, 1140], [1400, 1140], [1960, 760], [1960, 220], [1300, -60], [600, -60]];
+    from.forEach(([x, y], i) => {
+      const tx = 960, ty = 350, mx = lerp(x, tx, 0.5) + (i % 2 ? 160 : -160), my = lerp(y, ty, 0.5);
+      ctx.beginPath();
+      const steps = 40, upto = Math.floor(steps * k);
+      for (let j = 0; j <= upto; j++) {
+        const u = j / steps, a = (1 - u) ** 2, b = 2 * (1 - u) * u, c = u * u;
+        const px = a * x + b * mx + c * tx, py = a * y + b * my + c * ty;
+        j ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+      }
+      ctx.strokeStyle = COLORS[i % COLORS.length];
+      ctx.shadowColor = COLORS[i % COLORS.length];
+      ctx.shadowBlur = 20;
+      ctx.lineWidth = 3.5;
+      ctx.stroke();
+    });
+    ctx.restore();
+  }
+
+  // ---- The cards: the window of the app, a camera that goes from the whole window to a part of it.
+  const WIDE = { x: 720, y: 450, z: 0.8 };
+  const TARGET = { x: 1290, y: 540 }; // Where the middle of the camera is in the frame.
+  /** The camera of a card: `keys` are [time, {x, y, z}] in the pixels of the window. */
+  function camera(keys, t) {
+    let i = 0;
+    while (i < keys.length - 1 && t > keys[i + 1][0]) i++;
+    const [ta, a] = keys[i], [tb, b] = keys[Math.min(i + 1, keys.length - 1)];
+    const k = tb > ta ? E.io(clamp((t - ta) / (tb - ta))) : 0;
+    // The zoom changes by a factor, so a move in and a move out look the same.
+    return { x: lerp(a.x, b.x, k), y: lerp(a.y, b.y, k), z: a.z * (b.z / a.z) ** k };
+  }
+  /** The place in the frame of a point of the window. */
+  function frameOf(cam, x, y) {
+    return { x: TARGET.x + (x - cam.x) * cam.z, y: TARGET.y + (y - cam.y) * cam.z };
+  }
+  function place(win, cam, target = TARGET) {
+    target = cam.target ?? target;
+    win.style.transform = `translate(${(target.x - cam.x * cam.z).toFixed(2)}px, ${(target.y - cam.y * cam.z).toFixed(2)}px) scale(${cam.z.toFixed(4)})`;
+  }
+  /** A ring around a part of the window, in the same place as the window. */
+  function ring(el, cam, f, show, pad = 8) {
+    const x = TARGET.x + (f.x - pad - cam.x) * cam.z, y = TARGET.y + (f.y - pad - cam.y) * cam.z;
+    el.style.cssText += `;left:${x}px;top:${y}px;width:${(f.w + 2 * pad) * cam.z}px;height:${(f.h + 2 * pad) * cam.z}px;opacity:${show}`;
+  }
+  function cardText(id, t, a, b) {
+    const card = $(`#${id}`);
+    type(texts[id], t, a + 0.25, b - 0.1, 0.09);
+    $(".kicker", card).style.opacity = p(t, a + 0.15, a + 0.6) * (1 - p(t, b - 0.4, b - 0.1));
+    $(".rule", card).style.width = `${p(t, a + 0.5, a + 1.3, E.expo) * (1 - p(t, b - 0.4, b - 0.1, E.in)) * 330}px`;
+  }
+
+  const cards = {
+    c1: { from: CUT.see, to: CUT.review, cam: (a) => [[a, WIDE], [a + 0.55, WIDE], [a + 1.5, { x: 520, y: 175, z: 2.25 }], [a + 2.1, { x: 520, y: 175, z: 2.3 }], [a + 4.4, { x: 520, y: 400, z: 2.4 }]] },
+    c2: { from: CUT.review, to: CUT.rewrite, cam: (a) => [[a, WIDE], [a + 0.5, WIDE], [a + 1.4, { x: 930, y: 190, z: 1.9 }], [a + 2.0, { x: 930, y: 190, z: 1.95 }], [a + 3.0, { x: mid(F.review).x - 40, y: mid(F.review).y + 20, z: 2.9 }], [a + 4.5, { x: mid(F.review).x - 40, y: mid(F.review).y + 20, z: 3.05 }]] },
+    c3: { from: CUT.rewrite, to: CUT.undo, cam: (a) => [[a, WIDE], [a + 0.5, WIDE], [a + 1.4, { x: 630, y: mid(F.rebase).y - 30, z: 1.95 }], [a + 2.9, { x: 650, y: mid(F.rebase).y - 30, z: 2.05 }], [a + 3.0, { x: mid(F.safe).x - 20, y: mid(F.safe).y - 16, z: 2.3 }], [a + 6, { x: mid(F.safe).x - 20, y: mid(F.safe).y - 16, z: 2.5 }]] },
+    c4: { from: CUT.undo, to: CUT.yours, cam: (a) => [[a, WIDE], [a + 0.45, WIDE], [a + 1.3, { x: mid(F.undo).x - 20, y: mid(F.undo).y - 24, z: 3.2 }], [a + 3, { x: mid(F.undo).x - 20, y: mid(F.undo).y - 24, z: 3.5 }]] },
+  };
+
+  function seek(t) {
+    // The background and the graph.
+    nebula(t, 0.55 + 0.45 * p(t, 0.2, 3) + 0.35 * p(t, CUT.rush, CUT.pivot, E.in) - 0.3 * p(t, CUT.pivot, CUT.pivot + 1));
+    ctx.clearRect(0, 0, 1920, 1080);
+    const u = clamp((t - CUT.rush) / (CUT.pivot - CUT.rush));
+    const head = t < CUT.rush ? 6 * p(t, 0.7, CUT.rush - 0.2, E.io) : 6 + 300 * ((Math.exp(4.4 * u) - 1) / (Math.exp(4.4) - 1));
+    const zoom = lerp(1, 0.5, E.io(u)) + 0.14 * p(t, CUT.pivot, CUT.pivot + 1.6, E.out);
+    const chaos = u * u * (1 - p(t, CUT.pivot + 0.05, CUT.pivot + 1.5, E.spring));
+    const cx = lerp(1300, 960, p(t, CUT.pivot - 0.3, CUT.pivot + 0.9, E.io));
+    const galpha = p(t, 0.3, 0.9) * (1 - 0.3 * p(t, CUT.pivot + 0.3, CUT.pivot + 1.4)) * (1 - p(t, CUT.see - 0.25, CUT.see + 0.35));
+    if (t < CUT.see + 0.4) {
+      // The trail of a fast graph: the same graph a little lower, three times, more clear each time.
+      const speed = t > CUT.rush && t < CUT.pivot ? (300 * 4.4 * Math.exp(4.4 * u)) / (Math.exp(4.4) - 1) / 6 : 0;
+      for (let k = 3; k >= 1; k--) if (speed > 3) drawGraph({ head, zoom, chaos, cx, alpha: galpha * 0.13, lift: Math.min(150, speed * ROW * zoom * 0.007 * k), nodes: false });
+      drawGraph({ head, zoom, chaos, cx, alpha: galpha });
+    }
+    drawConverge(p(t, CUT.logo - 0.9, CUT.logo + 0.15, E.in), 1 - p(t, CUT.logo + 0.1, CUT.logo + 1.1));
+
+    // The first part: two lines of text, the counter, and the pivot.
+    type(texts.t1, t, 1.1, CUT.rush - 0.1);
+    type(texts.t2, t, CUT.rush + 0.35, CUT.pivot - 0.15);
+    const count = $("#count");
+    count.style.opacity = p(t, CUT.rush + 1.2, CUT.rush + 1.8) * (1 - p(t, CUT.pivot - 0.45, CUT.pivot - 0.15));
+    count.firstChild.textContent = Math.round(head * head * 0.52).toLocaleString("en-US");
+    count.lastChild.textContent = `${lanes.filter((l) => l.s <= head && l.e >= head).length} branches`;
+    $("#dim").style.opacity = p(t, CUT.pivot + 0.1, CUT.pivot + 0.7) * (1 - p(t, CUT.see - 0.3, CUT.see));
+    type(texts.t3, t, CUT.pivot + 0.3, CUT.see - 0.05, 0.1);
+    $("#t3").style.transform = `scale(${lerp(1.12, 1, p(t, CUT.pivot + 0.2, CUT.pivot + 1.6, E.expo))})`;
+
+    // The cards.
+    for (const [id, c] of Object.entries(cards)) {
+      const card = $(`#${id}`), a = c.from, b = c.to;
+      const on = t >= a - 0.4 && t <= b + 0.5;
+      card.style.opacity = on ? 1 : 0;
+      card.style.clipPath = "none";
+      card.style.transform = "none";
+      card.style.filter = "none";
+      if (!on) continue;
+      const cam = camera(c.cam(a), t);
+      const win = $(".win.a", card), tilt = $(".tilt", card);
+      place(win, cam);
+      let rx = 3, ry = -7 + 3 * clamp((t - a) / (b - a)), tz = 0, fade = 1;
+      if (id === "c1") {
+        // It comes from far away, flat, and stands up.
+        const k = p(t, a - 0.05, a + 0.75, E.expo);
+        rx = lerp(62, 3, k); tz = lerp(-2600, 0, k); fade = p(t, a - 0.05, a + 0.3);
+        // It leaves under a line that goes over the frame.
+        const w = p(t, b - 0.28, b + 0.3, E.io) * 150 - 20;
+        if (t > b - 0.3) card.style.clipPath = `polygon(${w + 14}% 0, 130% 0, 130% 100%, ${w - 14}% 100%)`;
+      }
+      if (id === "c2") {
+        const w = p(t, a - 0.28, a + 0.3, E.io) * 150 - 20;
+        card.style.clipPath = t < a + 0.3 ? `polygon(-30% 0, ${w + 14}% 0, ${w - 14}% 100%, -30% 100%)` : "none";
+        // It turns away like a page.
+        const k = p(t, b - 0.3, b, E.in);
+        ry += k * 96; fade = 1 - p(t, b - 0.08, b);
+      }
+      if (id === "c3") {
+        const k = p(t, a, a + 0.5, E.expo);
+        ry -= (1 - k) * 96; fade = p(t, a, a + 0.1);
+        // The second picture comes with a fast move to the side.
+        const s = p(t, CUT.safe - 0.14, CUT.safe + 0.3, E.expo);
+        const second = $(".win.b", card);
+        place(second, cam);
+        const whip = Math.sin(Math.PI * clamp((t - (CUT.safe - 0.14)) / 0.44));
+        win.style.opacity = t < CUT.safe ? 1 : 0;
+        second.style.opacity = t < CUT.safe ? 0 : 1;
+        tilt.style.filter = whip > 0.02 ? `blur(${(whip * 16).toFixed(1)}px)` : "none";
+        tz -= whip * 260;
+        // It leaves toward the viewer.
+        const z = p(t, b - 0.3, b + 0.05, E.in);
+        card.style.transform = `scale(${1 + z * 2.4})`;
+        card.style.filter = z > 0 ? `blur(${(z * 10).toFixed(1)}px)` : "none";
+        fade *= 1 - p(t, b - 0.12, b + 0.05);
+        ring($(".ring", card), cam, t < CUT.safe ? { x: 352, y: 232, w: 232, h: 96 } : F.safe, t < CUT.safe ? p(t, a + 1.6, a + 2) * (1 - p(t, CUT.safe - 0.3, CUT.safe - 0.1)) : p(t, CUT.safe + 0.5, CUT.safe + 0.9) * (1 - p(t, b - 0.4, b - 0.2)));
+      }
+      if (id === "c4") {
+        const k = p(t, a - 0.05, a + 0.55, E.expo);
+        card.style.transform = `scale(${lerp(0.55, 1, k)})`;
+        fade = p(t, a - 0.05, a + 0.25) * (1 - p(t, b - 0.3, b));
+        tz -= p(t, b - 0.35, b, E.in) * 1400;
+        const pulse = 0.65 + 0.35 * Math.sin((t - a) * 7);
+        ring($(".ring", card), cam, { x: F.undo.x + 150, y: F.undo.y + 5, w: 62, h: 32 }, p(t, a + 1.5, a + 1.8) * pulse * (1 - p(t, b - 0.4, b - 0.2)), 6);
+      }
+      if (id === "c1") ring($(".ring", card), cam, { x: 340, y: 181, w: 146, h: 22 }, p(t, a + 1.7, a + 2.0) * (1 - p(t, a + 2.5, a + 2.9)), 5);
+      if (id === "c2") ring($(".ring", card), cam, F.review, p(t, a + 3.0, a + 3.3) * (1 - p(t, b - 0.5, b - 0.3)), 6);
+      tilt.style.transform = `translateZ(${tz.toFixed(1)}px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
+      tilt.style.opacity = fade;
+      $(".scrim", card).style.opacity = p(t, a + 0.1, a + 0.7) * (1 - p(t, b - 0.3, b));
+      cardText(id, t, a, b);
+    }
+    // The line of light of the wipe between the first two cards.
+    const w = p(t, CUT.review - 0.28, CUT.review + 0.3, E.io);
+    $("#wipe").style.cssText += `;left:${(w * 150 - 20) * 19.2}px;opacity:${w > 0 && w < 1 ? 1 : 0};transform:rotate(14.6deg)`;
+
+    // "Nothing leaves your machine": the four windows stand in a row, far away.
+    const fan = $("#fan"), fa = CUT.yours, fb = CUT.logo;
+    fan.style.opacity = t > fa - 0.3 && t < fb + 0.2 ? 1 : 0;
+    [...fan.children].forEach((m, i) => {
+      const k = p(t, fa - 0.2 + i * 0.09, fa + 0.7 + i * 0.09, E.expo), out = p(t, fb - 0.45, fb, E.in);
+      const x = 90 + i * 470 - (t - fa) * 30 + (1 - k) * 700, y = 520 + (1 - k) * 80;
+      m.style.transform = `translate3d(${lerp(x, 960 - 245, out)}px, ${lerp(y, 240, out)}px, ${-out * 1800}px) rotateY(${lerp(-30, 0, out)}deg) scale(${lerp(0.42, 0.2, out)})`;
+      m.style.opacity = k * 0.95 * (1 - out);
+    });
+    type(texts.t5, t, fa + 0.3, fb - 0.1, 0.1);
+
+    // The end: the icon, the name, the line and the address.
+    const la = CUT.logo;
+    $("#logo").style.opacity = t > la - 0.1 ? 1 : 0;
+    const pop = p(t, la + 0.05, la + 0.8, E.back);
+    $("#icon").style.transform = `scale(${pop})`;
+    $("#icon").style.opacity = p(t, la + 0.05, la + 0.3);
+    const burst = p(t, la + 0.1, la + 1.3, E.expo);
+    $("#burst").style.cssText += `;width:${burst * 1500}px;height:${burst * 1500}px;opacity:${(1 - burst) * 0.8}`;
+    type(texts.name, t, la + 0.5, 99, 0.06);
+    $("#tag").style.opacity = p(t, la + 1.4, la + 2.0);
+    $("#tag").style.transform = `translateY(${(1 - p(t, la + 1.4, la + 2.1, E.expo)) * 24}px)`;
+    $("#url").style.opacity = p(t, la + 2.0, la + 2.6);
+
+    // The flashes on the cuts, and the black at both ends.
+    let flash = 0;
+    for (const [at, gain] of [[CUT.pivot, 0.95], [CUT.see, 0.3], [CUT.rewrite, 0.22], [CUT.safe, 0.18], [CUT.undo, 0.3], [CUT.yours, 0.22], [CUT.logo, 0.6]]) {
+      flash = Math.max(flash, gain * (t < at ? p(t, at - 0.12, at, E.in) : 1 - p(t, at, at + 0.55)));
+    }
+    $("#flash").style.opacity = flash;
+    $("#black").style.opacity = Math.max(1 - p(t, 0, 0.5), p(t, CUT.end - 0.6, CUT.end - 0.05));
+  }
+  window.seek = seek;
+  window.CUT = CUT;
+  seek(Number(new URLSearchParams(location.search).get("t") ?? 0));
+</script>
+</body>
+</html>
