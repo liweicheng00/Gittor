@@ -276,7 +276,36 @@ export class DiffView {
 
   private revertChange(c: monaco.editor.ILineChange) {
     if (!this.onRevert || !this.path) return;
-    this.onRevert(this.path, revertChange(this.texts.left, this.texts.right, c), this.texts.right);
+    const expected = this.texts.right;
+    const text = revertChange(this.texts.left, expected, c);
+    // The diff shows the result at once. The write and the reload of the file come after it.
+    this.editRight(text);
+    this.onRevert(this.path, text, expected);
+  }
+
+  /** Puts a new text into the right model in place: only the lines that change get new text. */
+  private editRight(text: string) {
+    const m = this.editor.getModel()?.modified;
+    if (!m) return;
+    const [before, after] = [m.getLinesContent(), text.split(/\r?\n/)];
+    const hunks = lineHunks(before, after, diffLines);
+    if (hunks.length) {
+      const edits = rangeEdits(before, after, hunks).map((e) => ({ range: new monaco.Range(e.startLine, e.startColumn, e.endLine, e.endColumn), text: e.text }));
+      m.pushEditOperations([], edits, () => null);
+    }
+    this.texts = { ...this.texts, right: text };
+    this.recomputeDiff();
+  }
+
+  /** Toggles between two equal limits of the diff time. */
+  private diffLimit = false;
+  /**
+   * Computes the diff now. After an edit of a model, Monaco waits 200 ms before it computes the diff. A
+   * change of an option that the diff reads computes it at once.
+   */
+  private recomputeDiff() {
+    this.diffLimit = !this.diffLimit;
+    this.editor.updateOptions({ maxComputationTime: this.diffLimit ? 5001 : 5000 });
   }
 
   /**
@@ -919,10 +948,12 @@ export class DiffView {
       const first = ed.getVisibleRanges()[0]?.startLineNumber ?? 1;
       const offset = ed.getScrollTop() - ed.getTopForLineNumber(first);
       let line = first;
+      let edited = false;
       for (const [m, t] of [[old.original, a], [old.modified, b]] as const) {
         const [before, after] = [m.getLinesContent(), t.split(/\r?\n/)];
         const hunks = lineHunks(before, after, diffLines);
         if (!hunks.length) continue;
+        edited = true;
         const edits = rangeEdits(before, after, hunks).map((e) => ({ range: new monaco.Range(e.startLine, e.startColumn, e.endLine, e.endColumn), text: e.text }));
         m.pushEditOperations([], edits, () => null);
         if (m === old.modified) line = lineAfter(first - 1, hunks) + 1;
@@ -932,6 +963,7 @@ export class DiffView {
       this.placeAfterEdit = { line, offset, set: ed.getScrollTop() };
       this.keepView = null;
       this.keepScroll = null;
+      if (edited) this.recomputeDiff();
       return;
     }
     this.editorMode = "diff";

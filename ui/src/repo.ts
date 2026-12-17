@@ -332,7 +332,8 @@ export async function loadFileState() {
   if (app.view?.root !== root) return;
   banner.update(app.repoState);
   updateStatus();
-  await loadLocalChanges();
+  // A change of files only: the stashes, the reviews and the submodules stay as they are.
+  await loadLocalChanges(true);
 }
 
 /** Loads the branches, the worktrees and the local changes. `background`: after a change outside the app. */
