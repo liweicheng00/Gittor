@@ -50,6 +50,26 @@
   #flash { background: radial-gradient(ellipse at 50% 50%, #fff1d6, #ff9a4d 45%, rgba(255, 92, 108, 0) 75%); opacity: 0; mix-blend-mode: screen; }
   #vignette { background: radial-gradient(ellipse at 50% 50%, rgba(0, 0, 0, 0) 55%, rgba(0, 0, 0, 0.55) 100%); }
   #black { background: #000; opacity: 0; }
+  /* The upright film (9:16, for a phone): the text is at the top and the window is under it. */
+  html.v, html.v body { width: 1080px; height: 1920px; }
+  .v .scrim { background: linear-gradient(180deg, rgba(14, 9, 10, 1) 0, rgba(14, 9, 10, 0.985) 31%, rgba(14, 9, 10, 0) 39%); }
+  .v .head { left: 76px; top: 300px; font-size: 104px; }
+  .v .kicker { left: 82px; top: 246px; }
+  .v .rule { left: 82px; top: 548px; }
+  .v #c2 .head { top: 300px; }
+  .v #c2 .kicker { top: 246px; }
+  .v #c2 .rule { top: 650px; }
+  .v #t1, .v #t2 { left: 76px; top: 250px; font-size: 92px; }
+  .v #t3 { top: 800px; font-size: 124px; }
+  .v #t5 { top: 260px; font-size: 112px; }
+  .v #count { left: 80px; top: 570px; }
+  .v #dim { background: radial-gradient(ellipse 90% 24% at 50% 48%, rgba(14, 9, 10, 0.82), rgba(14, 9, 10, 0)); }
+  .v #logo img { left: 440px; top: 660px; }
+  .v #burst { left: 540px; top: 760px; }
+  .v #name { top: 900px; font-size: 176px; }
+  .v #tag { top: 1140px; font-size: 44px; }
+  .v #url { top: 1230px; font-size: 28px; }
+  .v #wipe { top: -340px; height: 2600px; }
 </style>
 </head>
 <body>
@@ -84,6 +104,15 @@
   const FILM = window.FILM ?? { dir: "shots", icon: "icon.png", focus: {} };
   const F = Object.assign({ log: { x: 284, y: 225, w: 792, h: 22 }, review: { x: 1097, y: 166, w: 300, h: 68 }, rebase: { x: 340, y: 162, w: 760, h: 284 }, safe: { x: 964, y: 810, w: 460, h: 54 }, undo: { x: 1156, y: 822, w: 268, h: 42 }, treesRow: { x: 0, y: 144, w: 279, h: 20 }, treeTab: { x: 84, y: 36, w: 146, h: 29 }, undoButton: { x: 1320, y: 831, w: 56, h: 24 } }, FILM.focus);
   const mid = (f) => ({ x: f.x + f.w / 2, y: f.y + f.h / 2 });
+  // The upright film has the same plan in a frame of 1080x1920. `V` turns its layout on.
+  const V = Boolean(FILM.vertical) || new URLSearchParams(location.search).has("v");
+  const W = V ? 1080 : 1920, H = V ? 1920 : 1080;
+  document.documentElement.classList.toggle("v", V);
+  document.getElementById("graph").width = W;
+  document.getElementById("graph").height = H;
+  // Where the icon of the end is, and where the newest commit of the graph is at the start and later.
+  const ICON = V ? { x: 540, y: 760 } : { x: 960, y: 350 };
+  const GRAPH = V ? { base: 1560, up: 660 } : { base: 760, up: 430 };
 
   // ---- Small tools.
   const $ = (s, root = document) => root.querySelector(s);
@@ -145,8 +174,8 @@
   function nebula(t, gain) {
     lightEls.forEach((el, i) => {
       const [color, x, y, size, alpha] = lights[i];
-      const px = x * 1920 + Math.sin(t * 0.21 + i * 1.7) * 70;
-      const py = y * 1080 + Math.cos(t * 0.17 + i * 2.3) * 50;
+      const px = x * W + Math.sin(t * 0.21 + i * 1.7) * 70;
+      const py = y * H + Math.cos(t * 0.17 + i * 2.3) * 50;
       el.style.cssText = `left:${px - size / 2}px;top:${py - size / 2}px;width:${size}px;height:${size}px;opacity:${alpha * gain};background:radial-gradient(circle, ${color}, transparent 68%)`;
     });
   }
@@ -178,11 +207,11 @@
 
   function drawGraph({ head, zoom, chaos, cx, alpha, lift = 0, nodes = true }) {
     if (alpha <= 0) return;
-    const camRow = Math.max(0, head - 430 / (ROW * zoom));
+    const camRow = Math.max(0, head - GRAPH.up / (ROW * zoom));
     const wide = lerp(zoom, 1, 0.8);
     const X = (slot, row) => cx + offset(slot) * wide * (1 + chaos * 0.35) + chaos * (Math.sin(row * 0.19 + slot * 0.42) * 58 + Math.sin(row * 0.071 + slot * 0.23) * 96 + Math.sin(row * 0.47 + slot * 1.9) * 14);
-    const Y = (row) => 760 - (row - camRow) * ROW * zoom + lift;
-    const top = camRow + 780 / (ROW * zoom) + 2, bottom = camRow - 340 / (ROW * zoom) - 2;
+    const Y = (row) => GRAPH.base - (row - camRow) * ROW * zoom + lift;
+    const top = camRow + (GRAPH.base + 20) / (ROW * zoom) + 2, bottom = camRow - (H - GRAPH.base + 20) / (ROW * zoom) - 2;
     ctx.save();
     ctx.globalAlpha = alpha;
     ctx.globalCompositeOperation = "lighter";
@@ -249,8 +278,9 @@
     ctx.globalAlpha = alpha;
     ctx.lineCap = "round";
     const from = [[-40, 160], [-40, 820], [520, 1140], [1400, 1140], [1960, 760], [1960, 220], [1300, -60], [600, -60]];
-    from.forEach(([x, y], i) => {
-      const tx = 960, ty = 350, mx = lerp(x, tx, 0.5) + (i % 2 ? 160 : -160), my = lerp(y, ty, 0.5);
+    from.forEach(([x0, y0], i) => {
+      const x = (x0 * W) / 1920, y = (y0 * H) / 1080;
+      const tx = ICON.x, ty = ICON.y, mx = lerp(x, tx, 0.5) + (i % 2 ? 160 : -160), my = lerp(y, ty, 0.5);
       ctx.beginPath();
       const steps = 40, upto = Math.floor(steps * k);
       for (let j = 0; j <= upto; j++) {
@@ -268,8 +298,13 @@
   }
 
   // ---- The cards: the window of the app, a camera that goes from the whole window to a part of it.
-  const WIDE = { x: 720, y: 450, z: 0.8 };
-  const TARGET = { x: 1290, y: 540 }; // Where the middle of the camera is in the frame.
+  const WIDE = { x: 720, y: 450, z: V ? 0.7 : 0.8 };
+  const TARGET = V ? { x: 540, y: 1250 } : { x: 1290, y: 540 }; // Where the middle of the camera is in the frame.
+  /** A place of the camera. The upright film can look at another height: its frame shows more rows. */
+  const at = (x, y, z, vy = y) => ({ x, y: V ? vy : y, z });
+  // The wide frame has the text at its left, so the camera looks a little to the left of a part. The
+  // upright frame is narrow: there the part is in the middle, with a little less zoom for a wide part.
+  const side = (px) => (V ? 0 : px);
   /** The camera of a card: `keys` are [time, {x, y, z}] in the pixels of the window. */
   function camera(keys, t) {
     let i = 0;
@@ -310,23 +345,23 @@
   }
 
   const cards = {
-    c1: { from: CUT.see, to: CUT.trees, cam: (a) => [[a, WIDE], [a + 0.55, WIDE], [a + 1.5, { x: 520, y: 175, z: 2.25 }], [a + 2.1, { x: 520, y: 175, z: 2.3 }], [a + 4, { x: 520, y: 380, z: 2.4 }]] },
+    c1: { from: CUT.see, to: CUT.trees, cam: (a) => [[a, WIDE], [a + 0.55, WIDE], [a + 1.5, at(520, 175, 2.25, 215)], [a + 2.1, at(520, 175, 2.3, 215)], [a + 4, at(520, 380, 2.4, 420)]] },
     // The list of worktrees, then the tab of the worktree that opened.
-    cw: { from: CUT.trees, to: CUT.review, cam: (a) => [[a, WIDE], [a + 0.5, WIDE], [a + 1.4, { x: 138, y: 178, z: 2.7 }], [a + 3.9, { x: 138, y: 178, z: 2.8 }], [a + 4, { x: 150, y: 112, z: 2.55 }], [a + 6, { x: 150, y: 112, z: 2.7 }]] },
-    c2: { from: CUT.review, to: CUT.rewrite, cam: (a) => [[a, WIDE], [a + 0.45, WIDE], [a + 1.2, { x: 930, y: 190, z: 1.9 }], [a + 1.6, { x: 930, y: 190, z: 1.95 }], [a + 2.5, { x: mid(F.review).x - 40, y: mid(F.review).y + 20, z: 2.9 }], [a + 4, { x: mid(F.review).x - 40, y: mid(F.review).y + 20, z: 3.05 }]] },
-    c3: { from: CUT.rewrite, to: CUT.undo, cam: (a) => [[a, WIDE], [a + 0.5, WIDE], [a + 1.4, { x: 630, y: mid(F.rebase).y - 30, z: 1.95 }], [a + 2.9, { x: 650, y: mid(F.rebase).y - 30, z: 2.05 }], [a + 3.0, { x: mid(F.safe).x - 20, y: mid(F.safe).y - 16, z: 2.3 }], [a + 6, { x: mid(F.safe).x - 20, y: mid(F.safe).y - 16, z: 2.5 }]] },
-    c4: { from: CUT.undo, to: CUT.yours, cam: (a) => [[a, WIDE], [a + 0.45, WIDE], [a + 1.3, { x: mid(F.undo).x - 20, y: mid(F.undo).y - 24, z: 3.2 }], [a + 4, { x: mid(F.undo).x - 20, y: mid(F.undo).y - 24, z: 3.5 }]] },
+    cw: { from: CUT.trees, to: CUT.review, cam: (a) => [[a, WIDE], [a + 0.5, WIDE], [a + 1.4, { x: 138, y: 178, z: 2.7 }], [a + 3.9, { x: 138, y: 178, z: 2.8 }], [a + 4, at(150, 112, 2.55, 190)], [a + 6, at(150, 112, 2.7, 190)]] },
+    c2: { from: CUT.review, to: CUT.rewrite, cam: (a) => [[a, WIDE], [a + 0.45, WIDE], [a + 1.2, at(930, 190, 1.9, 255)], [a + 1.6, at(930, 190, 1.95, 255)], [a + 2.5, { x: mid(F.review).x - side(40), y: mid(F.review).y + (V ? -10 : 20), z: 2.9 }], [a + 4, { x: mid(F.review).x - side(40), y: mid(F.review).y + (V ? -10 : 20), z: 3.05 }]] },
+    c3: { from: CUT.rewrite, to: CUT.undo, cam: (a) => [[a, WIDE], [a + 0.5, WIDE], [a + 1.4, { x: 630 - (V ? 70 : 0), y: mid(F.rebase).y - 30, z: 1.95 }], [a + 2.9, { x: 650 - (V ? 70 : 0), y: mid(F.rebase).y - 30, z: 2.05 }], [a + 3.0, { x: mid(F.safe).x - side(20), y: mid(F.safe).y - 16, z: V ? 2.05 : 2.3 }], [a + 6, { x: mid(F.safe).x - side(20), y: mid(F.safe).y - 16, z: V ? 2.2 : 2.5 }]] },
+    c4: { from: CUT.undo, to: CUT.yours, cam: (a) => [[a, WIDE], [a + 0.45, WIDE], [a + 1.3, { x: mid(F.undo).x - side(20), y: mid(F.undo).y - 24, z: 3.2 }], [a + 4, { x: mid(F.undo).x - side(20), y: mid(F.undo).y - 24, z: 3.5 }]] },
   };
 
   function seek(t) {
     // The background and the graph.
     nebula(t, 0.55 + 0.45 * p(t, 0.2, 3) + 0.35 * p(t, CUT.rush, CUT.pivot, E.in) - 0.3 * p(t, CUT.pivot, CUT.pivot + 1));
-    ctx.clearRect(0, 0, 1920, 1080);
+    ctx.clearRect(0, 0, W, H);
     const u = clamp((t - CUT.rush) / (CUT.pivot - CUT.rush));
     const head = t < CUT.rush ? 6 * p(t, 0.7, CUT.rush - 0.2, E.io) : 6 + 300 * ((Math.exp(4.4 * u) - 1) / (Math.exp(4.4) - 1));
     const zoom = lerp(1, 0.5, E.io(u)) + 0.14 * p(t, CUT.pivot, CUT.pivot + 1.6, E.out);
     const chaos = u * u * (1 - p(t, CUT.pivot + 0.05, CUT.pivot + 1.5, E.spring));
-    const cx = lerp(1300, 960, p(t, CUT.pivot - 0.3, CUT.pivot + 0.9, E.io));
+    const cx = V ? 540 : lerp(1300, 960, p(t, CUT.pivot - 0.3, CUT.pivot + 0.9, E.io));
     const galpha = p(t, 0.3, 0.9) * (1 - 0.3 * p(t, CUT.pivot + 0.3, CUT.pivot + 1.4)) * (1 - p(t, CUT.see - 0.25, CUT.see + 0.35));
     if (t < CUT.see + 0.4) {
       // The trail of a fast graph: the same graph a little lower, three times, more clear each time.
@@ -386,12 +421,12 @@
         ring($(".ring", card), cam, t < CUT.tree ? row : F.treeTab, t < CUT.tree ? p(t, a + 2.4, a + 2.7) * (1 - p(t, CUT.tree - 0.3, CUT.tree - 0.1)) : p(t, CUT.tree + 0.35, CUT.tree + 0.65) * (1 - p(t, b - 0.4, b - 0.2)), 4);
         // It leaves to the top, and the next card pushes it.
         const k = p(t, b - 0.26, b + 0.16, E.io);
-        card.style.transform = `translateY(${(-k * 1150).toFixed(1)}px)`;
+        card.style.transform = `translateY(${(-k * (H + 70)).toFixed(1)}px)`;
         card.style.filter = k > 0 && k < 1 ? `blur(${(Math.sin(Math.PI * k) * 7).toFixed(1)}px)` : "none";
       }
       if (id === "c2") {
         const k0 = p(t, a - 0.26, a + 0.16, E.io);
-        card.style.transform = `translateY(${((1 - k0) * 1150).toFixed(1)}px)`;
+        card.style.transform = `translateY(${((1 - k0) * (H + 70)).toFixed(1)}px)`;
         card.style.filter = k0 > 0 && k0 < 1 ? `blur(${(Math.sin(Math.PI * k0) * 7).toFixed(1)}px)` : "none";
         // It turns away like a page.
         const k = p(t, b - 0.3, b, E.in);
@@ -425,15 +460,18 @@
     }
     // The line of light of the wipe between the first two cards.
     const w = p(t, CUT.trees - 0.28, CUT.trees + 0.3, E.io);
-    $("#wipe").style.cssText += `;left:${(w * 150 - 20) * 19.2}px;opacity:${w > 0 && w < 1 ? 1 : 0};transform:rotate(14.6deg)`;
+    $("#wipe").style.cssText += `;left:${((w * 150 - 20) * W) / 100}px;opacity:${w > 0 && w < 1 ? 1 : 0};transform:rotate(${V ? 9 : 14.6}deg)`;
 
     // "Hold on to your progress": the five windows stand in a row, far away.
     const fan = $("#fan"), fa = CUT.yours, fb = CUT.logo;
     fan.style.opacity = t > fa - 0.3 && t < fb + 0.2 ? 1 : 0;
     [...fan.children].forEach((m, i) => {
       const k = p(t, fa - 0.2 + i * 0.09, fa + 0.7 + i * 0.09, E.expo), out = p(t, fb - 0.45, fb, E.in);
-      const x = 60 + i * 372 - (t - fa) * 24 + (1 - k) * 700, y = 520 + (1 - k) * 80;
-      m.style.transform = `translate3d(${lerp(x, 960 - 245, out)}px, ${lerp(y, 240, out)}px, ${-out * 1800}px) rotateY(${lerp(-30, 0, out)}deg) scale(${lerp(0.42, 0.2, out)})`;
+      // In the upright film they stand one under the other, each a little to the right.
+      const x = V ? 120 + i * 36 + (1 - k) * 700 : 60 + i * 372 - (t - fa) * 24 + (1 - k) * 700;
+      const y = V ? 610 + i * 196 - (t - fa) * 12 + (1 - k) * 80 : 520 + (1 - k) * 80;
+      const [ex, ey] = V ? [ICON.x - 144, ICON.y - 90] : [960 - 245, 240];
+      m.style.transform = `translate3d(${lerp(x, ex, out)}px, ${lerp(y, ey, out)}px, ${-out * 1800}px) rotateY(${lerp(V ? -22 : -30, 0, out)}deg) scale(${lerp(V ? 0.5 : 0.42, 0.2, out)})`;
       m.style.opacity = k * 0.95 * (1 - out);
     });
     type(texts.t5, t, fa + 0.3, fb - 0.1, 0.1);

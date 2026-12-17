@@ -189,6 +189,8 @@ Monaco. These notes hold what earlier sessions learned. Read them before you cha
   shorts for this film, and found music of computed waves (the numpy styles) too electronic, with a
   broken sound. Do not put a limit that changes the sound on the mix.
   A change of a part of the film needs only that part again (`FILM_FROM`, `FILM_TO`, `film-splice.sh`).
+  `FILM_VERTICAL=1` makes the upright film (1080x1920) from the same page: the class `v` of `film.html`
+  puts the text at the top and the window under it, and a part of the app is in the middle of the frame.
   Give `shorts.sh` a work dir with a short path (`SHORTS_WORK`), because the worktree dialog shows it. Do not use a symbolic link: the tab then shows `work/rustcalc`, not `rustcalc`.
 - CI: `.github/workflows/ci.yml` runs the tests, clippy, the types, the unit tests and all UI
   scenarios on each push to main, the scenarios in 4 parts on 4 machines. Failed scenarios run once

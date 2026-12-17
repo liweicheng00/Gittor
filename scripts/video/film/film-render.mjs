@@ -3,6 +3,7 @@
 //   node scripts/video/film/film-render.mjs <shots-dir> <out-dir> 1.5 12 30  pictures of some moments
 //   FILM_FROM=19 FILM_TO=24.6 node ... <shots-dir> <part.mp4>                a part of the film, to put
 //                                         into the film of an earlier run (film-splice.sh)
+//   FILM_VERTICAL=1 node ... <shots-dir> <out.mp4>                           the upright film, 1080x1920
 // <shots-dir> has the pictures and focus.json of film-shots.mjs. ffmpeg must be on the PATH.
 // Set CHROMIUM to a Chromium binary when Playwright has no downloaded browser.
 import { createRequire } from "node:module";
@@ -21,12 +22,14 @@ const out = resolve(outArg);
 const FPS = 30;
 
 const browser = await chromium.launch({ args: ["--allow-file-access-from-files"], ...(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {}) });
-const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+const vertical = Boolean(process.env.FILM_VERTICAL);
+const page = await browser.newPage({ viewport: vertical ? { width: 1080, height: 1920 } : { width: 1920, height: 1080 } });
 page.on("pageerror", (e) => console.log(`pageerror: ${e}`));
 await page.addInitScript((film) => { window.FILM = film; }, {
   dir: pathToFileURL(shots).href,
   icon: pathToFileURL(join(root, "crates/app/icons/icon.png")).href,
   focus: JSON.parse(readFileSync(join(shots, "focus.json"), "utf8")),
+  vertical,
 });
 await page.goto(pathToFileURL(join(here, "film.html")).href);
 // All pictures and fonts are there before the first frame.
