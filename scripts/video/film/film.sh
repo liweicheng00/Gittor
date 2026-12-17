@@ -3,8 +3,9 @@
 # draws the film frame by frame, and adds the music. The result is <scratch-dir>/gittor-film.mp4
 # (1920x1080, 50 s). Do not commit it: the owner keeps the videos out of the repository.
 # Usage: scripts/video/film/film.sh <scratch-dir>
-# Set CHROMIUM to a Chromium binary when Playwright has no downloaded browser. ffmpeg and python3 with
-# numpy must be on the PATH.
+# Set CHROMIUM to a Chromium binary when Playwright has no downloaded browser. ffmpeg, fluidsynth and
+# python3 with numpy and mido must be on the PATH; the music needs the sound font FluidR3_GM
+# (apt-get install fluidsynth fluid-soundfont-gm, pip install mido).
 set -euo pipefail
 scratch=${1:?usage: film.sh <scratch-dir>}
 here=$(cd "$(dirname "$0")" && pwd)
