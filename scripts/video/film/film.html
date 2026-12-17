@@ -125,7 +125,7 @@
     c2: words($("#c2 .head"), ["*Review", "what really", "matters."]),
     c3: words($("#c3 .head"), ["*Rewrite", "without fear."]),
     c4: words($("#c4 .head"), ["*Undo", "anything."]),
-    t5: words($("#t5"), ["Nothing leaves", "*your *machine."]),
+    t5: words($("#t5"), ["Hold on to", "*your *progress."]),
     name: (() => { $("#name").innerHTML = [..."Gittor"].map((c) => `<span>${c}</span>`).join(""); return [...$("#name").querySelectorAll("span")]; })(),
   };
   const shot = (name) => `url("${FILM.dir}/${name}.png")`;
@@ -427,7 +427,7 @@
     const w = p(t, CUT.trees - 0.28, CUT.trees + 0.3, E.io);
     $("#wipe").style.cssText += `;left:${(w * 150 - 20) * 19.2}px;opacity:${w > 0 && w < 1 ? 1 : 0};transform:rotate(14.6deg)`;
 
-    // "Nothing leaves your machine": the five windows stand in a row, far away.
+    // "Hold on to your progress": the five windows stand in a row, far away.
     const fan = $("#fan"), fa = CUT.yours, fb = CUT.logo;
     fan.style.opacity = t > fa - 0.3 && t < fb + 0.2 ? 1 : 0;
     [...fan.children].forEach((m, i) => {
