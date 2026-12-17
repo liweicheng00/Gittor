@@ -114,6 +114,13 @@ Monaco. These notes hold what earlier sessions learned. Read them before you cha
   A ```` ```mermaid ```` block becomes an `<img>` of the SVG that `crates/service/src/mermaid.rs` makes
   with mmdflux (flowchart, class, sequence, state; others keep their code with a note). The theme
   colors come from the app; `setMonacoTheme` draws open previews again.
+- The command line (`crates/service/src/cli.rs`): the app binary runs `gittor review ...` and
+  `gittor skill` before it opens a window (`run_if_requested` in `main.rs`). `target/debug/gittor-cli`
+  runs the same commands without Tauri, for tests and the scenario `review-cli.mjs`. The skill for
+  coding agents is `.claude/skills/gittor-review/SKILL.md`; `gittor skill` prints it (`include_str!`),
+  so a change of the commands needs a change of the skill. The watcher counts a change of
+  `gittor/reviews.json` only when another process wrote it (`reviews_changed_outside`): the counter
+  `reviews` loads the Reviews tab and the open Review window again.
 - Notes on local changes: `crates/git/src/local_notes.rs` (`gittor/local-notes.json` of the worktree).
   The notes of a file keep the git hash of its content; when the file changes, they go away.
   They show in the Compare window only, while its right side is the working tree (`local-notes.ts`, the
@@ -306,8 +313,8 @@ GITTOR_CONFIG_DIR=<scratch>/cfg target/debug/gittor-devserver ui/dist 5174 &
 CHROMIUM=/opt/pw-browsers/chromium ui/e2e/run-all.sh <scratch>/e2e
 ```
 
-- Rebuild the dev server (`cargo build -p gittor-devserver`) and the UI (`npm run build`) after a
-  change, then start the server again. It serves `ui/dist` as it was at the start.
+- Rebuild the dev server and the command line (`cargo build -p gittor-devserver -p gittor-service`)
+  and the UI (`npm run build`) after a change, then start the server again. It serves `ui/dist` as it was at the start.
 - Stop it with `pkill -x gittor-devserve` (the process name has 15 characters). Never use
   `pkill -f gittor-devserver`: the pattern matches your own shell, and the shell dies.
 - One scenario: `ui/e2e/make-demo-repo.sh <dir>` and then `node ui/e2e/<name>.mjs <dir> <shots>`.

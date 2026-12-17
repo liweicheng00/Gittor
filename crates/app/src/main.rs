@@ -170,6 +170,8 @@ fn main() {
     if context.config().identifier.ends_with(".dev") {
         gittor_service::config::use_dev_dir();
     }
+    // `gittor review ...` and `gittor skill` run on the command line and end here.
+    gittor_service::cli::run_if_requested();
     let builder = tauri::Builder::default();
     #[cfg(target_os = "macos")]
     let builder = builder.menu(app_menu);

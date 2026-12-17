@@ -163,6 +163,26 @@ fn now() -> i64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
 }
 
+/// A hash of each reviews file that this process wrote last, by path. The watcher compares it with the
+/// file, so it reports only the changes of another process, for example the command line.
+static WRITTEN: std::sync::Mutex<Option<HashMap<PathBuf, u64>>> = std::sync::Mutex::new(None);
+
+fn hash_of(bytes: &[u8]) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    bytes.hash(&mut h);
+    h.finish()
+}
+
+/// True when the reviews file of the common git dir is not the file that this process wrote or saw last.
+/// Each call remembers the file, so one change gives one true.
+pub fn reviews_changed_outside(common_dir: &std::path::Path) -> bool {
+    let file = crate::app_dir(common_dir).join("reviews.json");
+    let h = hash_of(&std::fs::read(&file).unwrap_or_default());
+    let mut map = WRITTEN.lock().unwrap();
+    map.get_or_insert_with(HashMap::new).insert(file, h) != Some(h)
+}
+
 fn text(b: Vec<u8>) -> String {
     String::from_utf8_lossy(&b).trim().to_string()
 }
@@ -184,6 +204,7 @@ impl Repo {
         let json = serde_json::to_vec_pretty(all).map_err(|e| GitError(e.to_string()))?;
         // Write a new file, then rename it, so a crash never leaves half a file.
         let tmp = file.with_extension("json.tmp");
+        WRITTEN.lock().unwrap().get_or_insert_with(HashMap::new).insert(file.clone(), hash_of(&json));
         std::fs::write(&tmp, json).map_err(|e| GitError(e.to_string()))?;
         std::fs::rename(&tmp, &file).map_err(|e| GitError(e.to_string()))
     }

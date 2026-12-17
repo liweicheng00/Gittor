@@ -479,6 +479,7 @@ export async function openCompare(leftRef: string, rightRef: string, cb: Compare
   // A change outside the app: a working-tree side loads its files again; a change of refs or commits
   // loads all again. The diff keeps its file and its scroll position.
   const stopWatching = onRepoChange((change) => {
+    if (change === "reviews") return;
     const keep = files[selected]?.path;
     if (change === "files" && right !== WORKTREE && left !== WORKTREE) return;
     if (change === "files" && keep) return void refreshFiles(keep, true);

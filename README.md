@@ -50,6 +50,17 @@ the shortcut next to the mouse; Settings › General › Shortcut hints turns th
 | `Esc` | Hide the diff panel |
 | `Alt+Left`, `Alt+Right`, `Alt+Down` | In the merge window: take yours, theirs, or both for the current conflict |
 
+## Command line
+
+The app binary also runs commands without a window. A coding agent uses them to open a review of its
+branch and to read your notes.
+
+```sh
+ln -s /Applications/Gittor.app/Contents/MacOS/gittor /usr/local/bin/gittor   # macOS, once
+gittor review --help             # start, show, note, notes, resolve, archive, remove
+gittor skill --install           # the agent skill, in ~/.claude/skills/gittor-review
+```
+
 ## Where Gittor keeps its data
 
 | Data | Place |

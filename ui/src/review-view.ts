@@ -492,7 +492,23 @@ export async function openReview(branch: string, cb: ReviewCallbacks, path?: str
   // commit that is gone (after a rebase) leaves its scope for All changes.
   const stopWatching = onRepoChange((change) => {
     if (change === "repo") void refreshFromOutside();
+    else if (change === "reviews") void notesFromOutside();
   });
+  /** Notes or viewed files changed outside the app, for example by `gittor review note`. */
+  const notesFromOutside = async () => {
+    if (!detail) return;
+    const sig = (r: ReviewDetail) => JSON.stringify([r.commentList, r.fileList, r.commitProgress, r.summary.base]);
+    let next;
+    try {
+      next = await cb.load(current);
+    } catch {
+      return;
+    }
+    if (sig(next) === sig(detail)) return;
+    const keep = rows[selected]?.path;
+    detail = next;
+    await showFiles(keep);
+  };
   const refreshFromOutside = async () => {
     if (!detail) return;
     const before = `${detail.head} ${detail.baseOid}`;

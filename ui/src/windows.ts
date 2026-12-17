@@ -35,8 +35,11 @@ export function closeWindows() {
   for (const w of [...windows]) w.close();
 }
 
-/** What changed outside the app: files of the working tree, or refs and commits of the repository. */
-export type RepoChange = "files" | "repo";
+/**
+ * What changed outside the app: files of the working tree, refs and commits of the repository, or the
+ * reviews (for example by `gittor review` on the command line).
+ */
+export type RepoChange = "files" | "repo" | "reviews";
 
 const listeners = new Set<(change: RepoChange) => void>();
 

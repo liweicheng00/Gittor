@@ -111,3 +111,34 @@ fn a_worktree_inside_the_folder_does_not_count() {
     assert!(eventually(|| w.state.counters().files > c0.files));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn reviews_count_only_when_another_process_writes_them() {
+    let dir = std::env::temp_dir().join(format!("gittor-watch-reviews-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    git(&dir, &["init", "-q", "-b", "main"]);
+    git(&dir, &["config", "user.name", "Test"]);
+    git(&dir, &["config", "user.email", "test@example.com"]);
+    std::fs::write(dir.join("a.txt"), "a\n").unwrap();
+    git(&dir, &["add", "."]);
+    git(&dir, &["commit", "-q", "-m", "Initial"]);
+    git(&dir, &["branch", "feature"]);
+    let repo = Repo::open(&dir).unwrap();
+    let w = RepoWatcher::start(&repo.root, &repo.git_dir(), &repo.common_dir(), None, None).unwrap();
+    std::thread::sleep(Duration::from_millis(400));
+    let c0 = w.state.counters();
+
+    // A write of this process (the app) does not count.
+    repo.start_review("feature", "main").unwrap();
+    std::thread::sleep(Duration::from_millis(1500));
+    assert_eq!(w.state.counters().reviews, c0.reviews, "a write of the app must not count");
+
+    // A write of another process (the command line) counts.
+    let file = gittor_git::app_dir(&repo.common_dir()).join("reviews.json");
+    let text = std::fs::read_to_string(&file).unwrap().replace("\"main\"", "\"main \"");
+    std::fs::write(&file, text).unwrap();
+    assert!(eventually(|| w.state.counters().reviews > c0.reviews));
+    assert_eq!(w.state.counters().repo, c0.repo);
+    let _ = std::fs::remove_dir_all(&dir);
+}
