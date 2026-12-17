@@ -7,22 +7,31 @@
 <meta name="description" content="Gittor is a light desktop git client. It draws the commit graph with the rules of IntelliJ, and has changelists, safe history edits, a merge window and local reviews. Free download for macOS.">
 <meta property="og:title" content="Gittor">
 <meta property="og:description" content="Git, the IntelliJ way. Without the IDE.">
-<meta property="og:image" content="poster.jpg">
+<meta property="og:image" content="https://liweicheng00.github.io/Gittor/poster.jpg">
+<meta name="theme-color" content="#120c0e">
 <link rel="icon" href="icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
   :root {
-    --bg: #0f1115;
-    --panel: #161920;
-    --line: #262b34;
-    --text: #eef0f4;
-    --muted: #a9b0bd;
-    --faint: #8b93a1;
-    --link: #8ab4ff;
-    --window: #1e1f22;
-    --titlebar: #2b2d30;
+    --bg: #120c0e;
+    --panel: #1c1517;
+    --line: #3a2b31;
+    --text: #fff4ea;
+    --muted: #cdc1c0;
+    --faint: #a8999c;
+    --link: #ffa766;
+    --link-hover: #ffc79e;
+    --window: #1c1517;
+    --titlebar: #271d20;
+    --on-accent: #1a0f0a;
+    --glow-a: #ffd25c;
+    --glow-b: #ff9a4d;
+    --glow-c: #ff5c6c;
+    --glow-d: #e04cd0;
+    --glow-line: linear-gradient(90deg, var(--glow-a), var(--glow-b) 35%, var(--glow-c) 70%, var(--glow-d));
+    --glow-fill: linear-gradient(135deg, var(--glow-a), var(--glow-b) 45%, var(--glow-c));
   }
   * { box-sizing: border-box; }
   html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
@@ -33,11 +42,17 @@
     font: 17px/1.55 Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
   }
   a { color: var(--link); }
-  a:hover { color: #b3ceff; }
+  a:hover { color: var(--link-hover); }
   .hero {
     min-height: min(100vh, 920px);
     overflow: hidden;
-    background: radial-gradient(900px 600px at 75% 45%, #1b2230 0%, var(--bg) 70%);
+    background:
+      linear-gradient(to bottom, transparent 70%, var(--bg)),
+      radial-gradient(620px 460px at 12% 8%, rgba(255, 210, 92, 0.13), transparent 70%),
+      radial-gradient(760px 560px at 82% 30%, rgba(255, 92, 108, 0.16), transparent 70%),
+      radial-gradient(700px 520px at 60% 100%, rgba(224, 76, 208, 0.13), transparent 70%),
+      radial-gradient(520px 400px at 38% 62%, rgba(255, 154, 77, 0.08), transparent 70%),
+      var(--bg);
     display: flex;
   }
   .wrap { max-width: 1220px; width: 100%; margin: 0 auto; padding: 0 24px; }
@@ -46,22 +61,26 @@
   .brand { display: flex; align-items: center; gap: 12px; font-size: 22px; font-weight: 700; }
   .brand img { width: 44px; height: 44px; border-radius: 10px; }
   h1 { margin: 0; font-size: 48px; line-height: 1.08; font-weight: 700; letter-spacing: -0.025em; }
+  h1 em { font-style: normal; color: var(--glow-b); }
+  @supports (background-clip: text) or (-webkit-background-clip: text) {
+    h1 em { background: var(--glow-line); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  }
   .lead { margin: 0; font-size: 18px; color: var(--muted); }
   .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin-top: 10px; }
   .button {
     display: inline-flex; align-items: center; gap: 10px; min-height: 50px; padding: 0 26px; border-radius: 10px;
-    background: #ffffff; color: var(--bg); font-size: 17px; font-weight: 600; text-decoration: none;
+    background: var(--glow-fill); color: var(--on-accent); font-size: 17px; font-weight: 600; text-decoration: none;
     transition: transform 0.15s, box-shadow 0.15s;
   }
-  .button:hover { color: var(--bg); transform: translateY(-1px); box-shadow: 0 8px 24px rgba(255, 255, 255, 0.15); }
-  .button:focus-visible { outline: 3px solid var(--link); outline-offset: 3px; }
+  .button:hover { color: var(--on-accent); transform: translateY(-1px); box-shadow: 0 8px 28px rgba(255, 122, 77, 0.4); }
+  .button:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
   body.mac .button { font-size: 19px; min-height: 56px; padding: 0 32px; }
   .tour-link { font-size: 16px; font-weight: 500; text-decoration: none; }
   .meta { margin: 0; font-size: 14px; color: var(--faint); }
   .meta a { color: var(--faint); }
   .notice {
     display: none; margin: 0; padding: 10px 14px; border-radius: 10px; font-size: 15px;
-    background: #2b2414; border: 1px solid #6b5420; color: #f1d48a;
+    background: #2a1d12; border: 1px solid #7a5324; color: #ffd9a0;
   }
   body.other .notice { display: block; }
 
@@ -69,7 +88,7 @@
   .stack { position: relative; width: 100%; aspect-ratio: 16 / 12; transform-style: preserve-3d; }
   .win {
     position: absolute; border-radius: 10px; overflow: hidden; background: var(--window);
-    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.06);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 167, 102, 0.16), 0 0 50px rgba(255, 92, 108, 0.1);
   }
   .win img { display: block; width: 100%; height: auto; }
   .bar { height: 22px; display: flex; align-items: center; gap: 6px; padding: 0 10px; background: var(--titlebar); font-size: 11px; color: var(--muted); }
@@ -87,12 +106,14 @@
 
   section.tour { padding: 72px 0 24px; }
   h2 { margin: 0 0 8px; font-size: 30px; letter-spacing: -0.02em; }
+  h2::after { content: ""; display: block; width: 56px; height: 3px; margin-top: 10px; border-radius: 2px; background: var(--glow-line); }
   .tour p { margin: 0 0 24px; color: var(--muted); }
-  .video { border-radius: 14px; overflow: hidden; border: 1px solid var(--line); background: #000; aspect-ratio: 16 / 9; }
+  .video { border-radius: 14px; overflow: hidden; border: 1px solid var(--line); background: var(--bg); box-shadow: 0 0 80px rgba(255, 92, 108, 0.1); aspect-ratio: 16 / 9; }
   .video video { display: block; width: 100%; height: 100%; }
 
   .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; padding: 48px 0; }
-  .feature { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; }
+  .feature { position: relative; overflow: hidden; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; }
+  .feature::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: var(--glow-line); opacity: 0.7; }
   .feature h3 { font-size: 17px; margin: 0 0 6px; }
   .feature p { margin: 0; color: var(--muted); font-size: 15px; }
   footer { text-align: center; color: var(--faint); font-size: 14px; padding: 24px 24px 40px; }
@@ -110,14 +131,14 @@
   <div class="wrap">
     <section class="intro">
       <div class="brand"><img src="icon.png" alt="" width="44" height="44">Gittor</div>
-      <h1>Git, the IntelliJ way. Without the IDE.</h1>
+      <h1>Git, the IntelliJ way. <em>Without the IDE.</em></h1>
       <p class="lead">The log, the merge window and local reviews, each in its own window. A light app without a JVM.</p>
       <div class="actions">
         <a class="button" id="download" href="https://github.com/liweicheng00/Gittor/releases/latest/download/Gittor.dmg">
           <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12"/><path d="M6 11l6 6 6-6"/><path d="M5 20h14"/></svg>
           Download for macOS
         </a>
-        <a class="tour-link" href="#tour">Watch the tour ↓</a>
+        <a class="tour-link" href="#tour">Watch the film ↓</a>
       </div>
       <p class="meta" id="version">Universal app for Apple Silicon and Intel Macs</p>
       <p class="notice" role="note">Gittor is only for macOS at the moment. You can download it here on a Mac.</p>
@@ -131,8 +152,8 @@
           <img src="shot-review.jpg" alt="A local review with notes on lines" width="1600" height="900">
         </div>
         <div class="win mid" data-depth="0.85">
-          <div class="bar"><i></i><i></i><i></i><span>rustcalc · Log</span></div>
-          <img src="poster.jpg" alt="The Gittor log with the commit graph" width="1600" height="900">
+          <div class="bar"><i></i><i></i><i></i><span>atlas · Log</span></div>
+          <img src="shot-log.jpg" alt="The Gittor log with the commit graph" width="1600" height="900">
         </div>
         <div class="win front" data-depth="1.5">
           <div class="bar"><i></i><i></i><i></i><span>Merge Revisions</span></div>
@@ -145,12 +166,12 @@
 
 <main class="wrap">
   <section class="tour" id="tour">
-    <h2>The tour</h2>
-    <p>The log, recent projects, changelists, a squash with Undo, conflicts, a local review and the small tools.</p>
+    <h2>The film</h2>
+    <p>See it all. Jump between worktrees. Review what really matters. Rewrite without fear. Undo anything.</p>
     <div class="video">
-      <video controls muted playsinline preload="metadata" poster="poster.jpg">
-        <source src="gittor-intro.mp4" type="video/mp4">
-        <a href="gittor-intro.mp4">Watch the intro video</a>
+      <video controls playsinline preload="metadata" poster="poster.jpg">
+        <source src="gittor-film.mp4" type="video/mp4">
+        <a href="gittor-film.mp4">Watch the film</a>
       </video>
     </div>
   </section>

@@ -1,5 +1,5 @@
 # Publishes the download page on GitHub Pages: https://liweicheng00.github.io/Gittor/
-# The page is the folder site/ only (with the intro video), plus the icon of the app. Pages does not publish
+# The page is the folder site/ only (with the brand film), plus the icon of the app. Pages does not publish
 # docs/, because it has internal documents.
 # The download button links to releases/latest/download/Gittor.dmg, so a new release needs no change here.
 # Turn Pages on once: gh api -X POST repos/liweicheng00/Gittor/pages -f build_type=workflow
