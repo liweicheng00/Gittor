@@ -110,7 +110,7 @@ const FOCUS = {
   review: { review: ".review-window .note-card" },
   rebase: { rebase: ".dialog" },
   safe: { safe: ".toast" },
-  undo: { undo: ".toast" },
+  undo: { undo: ".toast", undoButton: ".toast .toast-action" },
 };
 // The shots of the Worktrees tab need the worktrees, and that tab at the left.
 const WORKTREES = ["trees", "tree"];

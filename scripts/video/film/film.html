@@ -82,7 +82,7 @@
   // starts on a bar or on its middle.
   const CUT = { grow: 0, rush: 6, pivot: 12, see: 16, trees: 20, tree: 24, review: 26, rewrite: 30, safe: 33, undo: 36, yours: 40, logo: 44, end: 50 };
   const FILM = window.FILM ?? { dir: "shots", icon: "icon.png", focus: {} };
-  const F = Object.assign({ log: { x: 284, y: 225, w: 792, h: 22 }, review: { x: 1097, y: 166, w: 300, h: 68 }, rebase: { x: 340, y: 162, w: 760, h: 284 }, safe: { x: 964, y: 810, w: 460, h: 54 }, undo: { x: 1156, y: 822, w: 268, h: 42 }, treesRow: { x: 0, y: 144, w: 279, h: 20 }, treeTab: { x: 84, y: 36, w: 146, h: 29 } }, FILM.focus);
+  const F = Object.assign({ log: { x: 284, y: 225, w: 792, h: 22 }, review: { x: 1097, y: 166, w: 300, h: 68 }, rebase: { x: 340, y: 162, w: 760, h: 284 }, safe: { x: 964, y: 810, w: 460, h: 54 }, undo: { x: 1156, y: 822, w: 268, h: 42 }, treesRow: { x: 0, y: 144, w: 279, h: 20 }, treeTab: { x: 84, y: 36, w: 146, h: 29 }, undoButton: { x: 1320, y: 831, w: 56, h: 24 } }, FILM.focus);
   const mid = (f) => ({ x: f.x + f.w / 2, y: f.y + f.h / 2 });
 
   // ---- Small tools.
@@ -414,7 +414,7 @@
         fade = p(t, a - 0.05, a + 0.25) * (1 - p(t, b - 0.3, b));
         tz -= p(t, b - 0.35, b, E.in) * 1400;
         const pulse = 0.65 + 0.35 * Math.sin((t - a) * 7);
-        ring($(".ring", card), cam, { x: F.undo.x + 150, y: F.undo.y + 5, w: 62, h: 32 }, p(t, a + 1.5, a + 1.8) * pulse * (1 - p(t, b - 0.4, b - 0.2)), 6);
+        ring($(".ring", card), cam, F.undoButton, p(t, a + 1.5, a + 1.8) * pulse * (1 - p(t, b - 0.4, b - 0.2)), 5);
       }
       if (id === "c1") ring($(".ring", card), cam, { x: 340, y: 181, w: 146, h: 22 }, p(t, a + 1.7, a + 2.0) * (1 - p(t, a + 2.5, a + 2.9)), 5);
       if (id === "c2") ring($(".ring", card), cam, F.review, p(t, a + 2.5, a + 2.8) * (1 - p(t, b - 0.5, b - 0.3)), 6);
