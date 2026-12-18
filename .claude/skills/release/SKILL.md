@@ -77,8 +77,8 @@ Do not commit the notes alone. `release.sh` adds them to the release commit.
 
 ## 4. Release
 
-1. Run `scripts/release.sh [patch|minor|major|<version>]`. It checks the notes again, sets the
-   version, commits "Release v<version>" with the notes, makes the tag, and pushes.
+1. Run `scripts/release.sh [patch|minor|major|<version>]`. It checks the notes again and runs
+   `npm audit` and `cargo audit` (when installed). Then it sets the version, commits "Release v<version>" with the notes, makes the tag, and pushes.
 2. The push of the tag fails with HTTP 403 in a cloud session: a ruleset lets only the owner make `v*`
    tags. Then push the branch alone: `git push origin main`, and also the session branch when the
    session has one.
@@ -91,9 +91,14 @@ Do not commit the notes alone. `release.sh` adds them to the release commit.
    ```
 
    Then the owner approves the deployment: Actions › Release › Review deployments › release.
-4. The workflow stops early when the notes are missing or break a rule. Then fix the notes on `main`,
-   delete the tag on the Mac (`git push --delete origin v<version>` and `git tag -d v<version>`), and
-   make the tag again on the new commit.
+4. The workflow runs its checks first: the version, the notes, CI on the commit (it waits while CI
+   runs), and the Security workflow (the advisories). The approval comes only after them.
+   - A check fails: nothing is published. Fix it on `main`. The tag has no release yet, so delete it on
+     the Mac (`git push --delete origin v<version>` and `git tag -d v<version>`), and make it again on
+     the new commit. This is not a force push.
+   - The macOS build fails for a reason outside the code (the notarization service, the network): use
+     "Re-run failed jobs" on the run. The tag stays.
+   - Never move a tag that has a published release. Release the next patch version instead.
 
 ## 5. After the release
 

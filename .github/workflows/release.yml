@@ -20,10 +20,54 @@ permissions:
 concurrency: release
 
 jobs:
+  # The checks that need no secrets run first. When one fails, the release stops before the approval and
+  # the long build, and nothing is published. Then fix main, and make the tag again on the new commit.
+  checks:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check the version and the release notes
+        run: |
+          version=$(node -p 'require("./crates/app/tauri.conf.json").version')
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::The tag $GITHUB_REF_NAME is not the version v$version of tauri.conf.json. Use scripts/release.sh."
+            exit 1
+          fi
+          node scripts/release-notes.mjs check "docs/releases/$GITHUB_REF_NAME.md"
+      # CI runs on each push to main. The tag must be on a commit that passed it. While CI runs, this
+      # step waits for it.
+      - name: Wait for CI on the commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for _ in $(seq 1 120); do
+            run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&event=push" \
+              --jq '.workflow_runs[0] | select(.) | "\(.status) \(.conclusion)"')
+            case "$run" in
+              "") echo "::error::CI did not run on $GITHUB_SHA. Tag a commit that is on main."; exit 1 ;;
+              "completed success") echo "CI passed on $GITHUB_SHA."; exit 0 ;;
+              completed*) echo "::error::CI failed on $GITHUB_SHA ($run)."; exit 1 ;;
+            esac
+            sleep 30
+          done
+          echo "::error::CI did not finish in 60 minutes."
+          exit 1
+
+  # The deps job fails on a known advisory. CodeQL writes to the Security tab only.
+  security:
+    uses: ./.github/workflows/security.yml
+    permissions:
+      contents: read
+      security-events: write
+
   macos:
+    needs: [checks, security]
     runs-on: macos-latest
     # With a required reviewer on this environment (Settings › Environments), the job waits for an
-    # approval before it gets the secrets.
+    # approval before it gets the secrets. The approval comes after the checks above.
     environment: release
     env:
       APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
@@ -38,7 +82,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Check the settings and the version
+      - name: Check the settings
         env:
           APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
           APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
@@ -51,13 +95,6 @@ jobs:
             echo "::error::Set these in Settings > Secrets and variables > Actions: ${missing[*]}"
             exit 1
           fi
-          version=$(node -p 'require("./crates/app/tauri.conf.json").version')
-          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
-            echo "::error::The tag $GITHUB_REF_NAME is not the version v$version of tauri.conf.json. Use scripts/release.sh."
-            exit 1
-          fi
-          # The release notes, before the long build.
-          node scripts/release-notes.mjs check "docs/releases/$GITHUB_REF_NAME.md"
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:

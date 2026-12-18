@@ -1,7 +1,7 @@
-# Checks the security of the code before a release: CodeQL finds vulnerable patterns, and the deps job
-# finds known advisories in the npm packages and the crates. A tag v<version> starts the checks, and a
-# weekly run finds a new advisory against code that did not change. Run it by hand (workflow_dispatch)
-# before scripts/release.sh, so a finding comes before the tag, not after it.
+# Checks the security of the code: CodeQL finds vulnerable patterns, and the deps job finds known
+# advisories in the npm packages and the crates. The release workflow calls it before the build
+# (workflow_call), and a weekly run finds a new advisory against code that did not change.
+# scripts/release.sh runs the audits before it makes the tag, so a finding usually comes before the tag.
 #
 # The CodeQL jobs replace the default setup of code scanning. Each language needs no build
 # (build-mode: none), so these jobs install nothing. The results go to the Security tab; CodeQL does
@@ -12,8 +12,7 @@
 name: Security
 
 on:
-  push:
-    tags: ["v*"]
+  workflow_call:
   schedule:
     - cron: "17 3 * * 1"
   workflow_dispatch:

@@ -46,6 +46,15 @@ if [ "$push" = 1 ]; then
   fi
 fi
 
+# The deps job of the Security workflow runs these too, after the tag. A finding here comes before the tag.
+echo "Check the npm packages and the crates for known advisories."
+npm --prefix ui audit --audit-level=high
+if command -v cargo-audit >/dev/null; then
+  cargo audit --deny warnings
+else
+  echo "cargo-audit is not installed: the Security workflow checks the crates. Install it with: cargo install --locked cargo-audit" >&2
+fi
+
 # The version is in tauri.conf.json (the app), the Cargo.toml of each crate, and the UI package.
 node -e '
   const fs = require("fs");

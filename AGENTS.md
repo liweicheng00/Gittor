@@ -151,8 +151,9 @@ Monaco. These notes hold what earlier sessions learned. Read them before you cha
 - CI: `.github/workflows/ci.yml` runs the tests, clippy, the types, the unit tests and all UI
   scenarios on each push to main, the scenarios in 4 parts on 4 machines. Failed scenarios run once
   more alone.
-- Security checks: `.github/workflows/security.yml`, not CI. A tag `v<version>` and a weekly run start
-  them; `workflow_dispatch` runs them by hand before `scripts/release.sh`. The `codeql` job scans
+- Security checks: `.github/workflows/security.yml`, not CI. The release workflow calls them
+  (`workflow_call`) with its other checks (version, notes, CI on the commit) before the approval and the
+  build, so a failure publishes nothing. A weekly run and `workflow_dispatch` start them too. The `codeql` job scans
   `actions`, `javascript-typescript` and `rust` with no build (`build-mode: none`), and writes to the
   Security tab; it does not fail. The `deps` job runs `npm audit`, `cargo audit --deny warnings`
   (ignored advisories with their reasons in `.cargo/audit.toml`) and `cargo machete` (crates that no
