@@ -108,11 +108,14 @@ await page.waitForTimeout(1500);
 check("undo restores the files", git("status", "--porcelain").includes("README.md") && git("log", "-1", "--format=%s") !== "Document the release");
 await clearToasts();
 
-// Amend loads the last message.
+// Amend loads the last message, also over a draft. Off again, the draft comes back.
+await page.fill(".commit-message", "A draft");
 await page.check(".commit-amend input");
-await page.waitForTimeout(500);
-check("amend loads the HEAD message", (await page.inputValue(".commit-message")).length > 0);
+const head = git("log", "-1", "--format=%B").trim();
+await within("amend loads the HEAD message over the draft", async () => (await page.inputValue(".commit-message")).trim() === head);
 await page.uncheck(".commit-amend input");
+check("the draft comes back", (await page.inputValue(".commit-message")) === "A draft");
+await page.fill(".commit-message", "");
 
 // The fixed changelists: .ignore first, Changes second, then the others.
 const names = () => page.$$eval(".cl-header[data-list] .cl-name", (els) => els.map((e) => e.textContent));

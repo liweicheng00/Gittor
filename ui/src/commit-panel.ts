@@ -521,7 +521,7 @@ export class CommitPanel {
       this.flushSave();
       this.draftBeforeAmend = this.message.value;
       const last = await this.onAmendToggle(true);
-      if (this.amend.checked && !this.draftBeforeAmend.trim()) this.message.value = last;
+      if (this.amend.checked) this.message.value = last;
     } else {
       this.message.value = this.draftBeforeAmend;
     }
