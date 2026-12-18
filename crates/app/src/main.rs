@@ -43,7 +43,16 @@ fn updates_enabled(updates: State<'_, Updates>) -> bool {
 /// of the session. The command is async: a window made on the main thread of a
 /// synchronous command can deadlock on Windows.
 #[tauri::command(async)]
-fn open_window(app: tauri::AppHandle, path: String, x: f64, y: f64, width: f64, height: f64) -> Result<(), String> {
+fn open_window(app: tauri::AppHandle, window: tauri::WebviewWindow, path: String, x: f64, y: f64, width: f64, height: f64) -> Result<(), String> {
+    // The new window gets the size of the window that opens it. The web view does not give its own outer
+    // size on each platform, so the size of the caller comes from Tauri, and the arguments are a fallback.
+    let (width, height) = match (window.inner_size(), window.scale_factor()) {
+        (Ok(size), Ok(scale)) => {
+            let size = size.to_logical::<f64>(scale);
+            (size.width, size.height)
+        }
+        _ => (width, height),
+    };
     static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1);
     let label = format!("repo-{}", NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed));
     let name = std::path::Path::new(&path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| path.clone());
