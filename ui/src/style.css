@@ -2,6 +2,8 @@
   --bg: #ffffff;
   --fg: #1f2328;
   --muted: #6e7781;
+  /* A file that git ignores: olive, as in IntelliJ, so it differs from the gray of an unversioned file. */
+  --ignored: #7a7500;
   --border: #d8dee4;
   --panel: #f6f8fa;
   --panel-2: #eef1f4;
@@ -25,6 +27,7 @@
   --bg: #1e1f22;
   --fg: #dfe1e5;
   --muted: #8c9199;
+  --ignored: #a8a55a;
   --border: #393b40;
   --panel: #2b2d30;
   --panel-2: #26282b;
@@ -499,6 +502,8 @@ textarea.dialog-input { font-family: var(--mono, ui-monospace, monospace); font-
 .files-name { overflow: hidden; text-overflow: ellipsis; }
 /* A modified file is blue, as in IntelliJ. */
 .files-name.status-text-M { color: var(--renamed); }
+/* A file or folder that git ignores. */
+.files-name.files-ignored { color: var(--ignored); }
 .files-dir-hint { overflow: hidden; text-overflow: ellipsis; font-size: 11px; }
 /* The count of the open notes of a file or a folder, in the Files tab and the Compare window. */
 .files-notes { display: inline-flex; align-items: center; gap: 2px; margin-left: auto; padding-left: 6px; color: var(--muted); font-size: 11px; flex: none; }

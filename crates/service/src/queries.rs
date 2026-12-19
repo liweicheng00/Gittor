@@ -173,6 +173,12 @@ impl Service {
         })
     }
 
+    /// The files and folders that git ignores, for the Files tab. An empty path gives the whole working
+    /// tree; an ignored folder gives its entries.
+    pub fn ignored_files(&self, args: PathArgs) -> Result<Vec<String>> {
+        self.with_repo(|r| r.ignored_files(&args.path).map_err(err))
+    }
+
     /// The paths of all files in the tree of a commit, for Show Repository at Revision.
     pub fn tree_files(&self, args: OidArgs) -> Result<Vec<String>> {
         self.with_repo(|r| {

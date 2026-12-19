@@ -65,6 +65,7 @@ impl Service {
                 Ok("null".to_string())
             }
             "remote_containing" => serde_json::to_string(&self.remote_containing(parse(body)?)?),
+            "ignored_files" => serde_json::to_string(&self.ignored_files(parse(body)?)?),
             "tree_files" => serde_json::to_string(&self.tree_files(parse(body)?)?),
             "worktree_files" => serde_json::to_string(&self.worktree_files()?),
             "file_at" => serde_json::to_string(&self.file_at(parse(body)?)?),

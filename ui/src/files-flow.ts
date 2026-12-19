@@ -28,9 +28,9 @@ let request = 0;
 async function loadFiles() {
   stale = false;
   const req = ++request;
-  const [files, notes] = await Promise.all([api.worktreeFiles().catch(() => null), localNoteCounts()]);
+  const [files, ignored, notes] = await Promise.all([api.worktreeFiles().catch(() => null), api.ignoredFiles("").catch(() => []), localNoteCounts()]);
   if (req !== request || !files) return;
-  filesPanel.setFiles(files);
+  filesPanel.setFiles(files, ignored);
   filesPanel.setNoteCounts(notes);
 }
 
@@ -192,12 +192,14 @@ centerHooks.reset = () => {
 filesPanel.onOpen = (path) => void openFile(path);
 // A double click or Enter opens the file too; the editor of the settings opens only from the menu or with its key.
 filesPanel.onActivate = (path) => void openFile(path);
+filesPanel.onLoadDir = (dir) => api.ignoredFiles(dir);
 filesPanel.onMenu = (path, e) => {
   const change = localChange(path);
+  const ignored = filesPanel.isIgnored(path);
   showMenu(e.clientX, e.clientY, [
     { label: "Show Diff", disabled: !change || change.change.status === "?", action: () => change && void showLocalDiff(change) },
     { label: "Open in Editor", shortcut: keymap.shortcut("openInEditor"), action: () => void openInEditor(path) },
-    { label: "Show History", disabled: change?.change.status === "?", action: () => showHistory(path) },
+    { label: "Show History", disabled: ignored || change?.change.status === "?", action: () => showHistory(path) },
     {
       label: "Show in Changes",
       disabled: !change,

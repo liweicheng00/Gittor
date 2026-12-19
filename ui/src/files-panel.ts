@@ -1,6 +1,7 @@
 // The Files tab: the files of the working tree as a tree of folders, as the Project view of IntelliJ.
 // A file with a local change has the color of its status, and so has each folder above it. A search shows
 // the matching files as a flat list. The folders are closed at first, so a large repository draws fast.
+// The files that git ignores show in a gray color. An ignored folder loads its entries when it opens.
 
 import { copySource, repoPath } from "./copy";
 import { h, icon, twisty } from "./dom";
@@ -11,6 +12,23 @@ import { withClear } from "./search-clear";
 interface Dir {
   dirs: Map<string, Dir>;
   files: string[];
+  /** Git ignores the folder: its entries load when it opens. */
+  ignored?: boolean;
+}
+
+/** Puts a path into a tree. A path that ends with "/" is a folder. */
+function place(root: Dir, path: string, ignored: boolean) {
+  const parts = path.split("/");
+  const isDir = path.endsWith("/");
+  if (isDir) parts.pop();
+  let d = root;
+  for (const part of parts.slice(0, isDir ? undefined : -1)) {
+    let next = d.dirs.get(part);
+    if (!next) d.dirs.set(part, (next = { dirs: new Map(), files: [] }));
+    d = next;
+  }
+  if (isDir) d.ignored ||= ignored;
+  else d.files.push(path);
 }
 
 /** The most important status of a folder: a conflict, then a change, an addition, an unversioned file. */
@@ -22,6 +40,13 @@ export class FilesPanel {
   private readonly search: HTMLInputElement;
   private readonly count: HTMLElement;
   private paths: string[] = [];
+  /** The files and folders that git ignores, from the root of the tree. */
+  private ignoredTop: string[] = [];
+  /** The entries of each ignored folder that opened (key "a/b/"). */
+  private readonly ignoredIn = new Map<string, string[]>();
+  private readonly loading = new Set<string>();
+  /** The ignored files that the tree has now. */
+  private ignored = new Set<string>();
   private root: Dir = { dirs: new Map(), files: [] };
   /** The status of each changed file, and of each folder above a changed file (key "a/b/"). */
   private status = new Map<string, string>();
@@ -36,6 +61,8 @@ export class FilesPanel {
   /** A double click on a file, or Enter. */
   onActivate: (path: string) => void = () => {};
   onMenu: (path: string, e: MouseEvent) => void = () => {};
+  /** Gives the entries of an ignored folder. */
+  onLoadDir: (dir: string) => Promise<string[]> = async () => [];
 
   constructor() {
     this.search = h("input", { class: "files-search", type: "search", placeholder: "Find a file", spellcheck: false });
@@ -57,22 +84,49 @@ export class FilesPanel {
     return this.loaded;
   }
 
-  setFiles(paths: string[]) {
+  /** True when git ignores the file. */
+  isIgnored(path: string): boolean {
+    return this.ignored.has(path);
+  }
+
+  /** The files of the working tree, and the files and folders that git ignores ("a/b/" for a folder). */
+  setFiles(paths: string[], ignored: string[] = []) {
     this.loaded = true;
-    if (paths.length === this.paths.length && paths.every((p, i) => p === this.paths[i])) return;
+    const same = (a: string[], b: string[]) => a.length === b.length && a.every((p, i) => p === b[i]);
+    // The open ignored folders load again, and keep their old entries until then.
+    for (const dir of this.ignoredIn.keys()) void this.loadDir(dir);
+    if (same(paths, this.paths) && same(ignored, this.ignoredTop)) return;
     this.paths = paths;
+    this.ignoredTop = ignored;
+    this.build();
+  }
+
+  private build() {
     const root: Dir = { dirs: new Map(), files: [] };
-    for (const p of paths) {
-      let d = root;
-      for (const part of p.split("/").slice(0, -1)) {
-        let next = d.dirs.get(part);
-        if (!next) d.dirs.set(part, (next = { dirs: new Map(), files: [] }));
-        d = next;
+    const ignored = new Set<string>();
+    for (const p of this.paths) place(root, p, false);
+    for (const list of [this.ignoredTop, ...this.ignoredIn.values()]) {
+      for (const p of list) {
+        place(root, p, true);
+        if (!p.endsWith("/")) ignored.add(p);
       }
-      d.files.push(p);
     }
     this.root = root;
+    this.ignored = ignored;
     this.render();
+  }
+
+  /** Loads the entries of an ignored folder. */
+  private async loadDir(dir: string) {
+    if (this.loading.has(dir)) return;
+    this.loading.add(dir);
+    const entries = await this.onLoadDir(dir).catch(() => null);
+    this.loading.delete(dir);
+    if (!entries) return;
+    const old = this.ignoredIn.get(dir);
+    if (old && old.length === entries.length && old.every((p, i) => p === entries[i])) return;
+    this.ignoredIn.set(dir, entries);
+    this.build();
   }
 
   /** The local changes: the status letter of each changed path. */
@@ -135,7 +189,7 @@ export class FilesPanel {
     const items: KeyedItem<HTMLElement>[] = [];
     if (q) {
       // A search shows the matching files as a flat list, with their folders.
-      const hits = this.paths.filter((p) => p.toLowerCase().includes(q));
+      const hits = [...this.paths, ...[...this.ignored].sort()].filter((p) => p.toLowerCase().includes(q));
       this.count.textContent = `${hits.length} of ${this.paths.length}`;
       for (const p of hits.slice(0, 2000)) items.push(this.fileItem(p, 0, true));
     } else {
@@ -147,27 +201,30 @@ export class FilesPanel {
     for (const r of this.list.querySelectorAll<HTMLElement>(".files-file")) r.classList.toggle("selected", r.dataset.path === this.selected);
   }
 
-  private walk(d: Dir, prefix: string, depth: number, items: KeyedItem<HTMLElement>[]) {
+  private walk(d: Dir, prefix: string, depth: number, items: KeyedItem<HTMLElement>[], ignored = false) {
     for (const name of [...d.dirs.keys()].sort((a, b) => a.localeCompare(b))) {
       const full = `${prefix}${name}/`;
       const isOpen = this.open.has(full);
-      items.push(this.dirItem(name, full, depth, isOpen));
-      if (isOpen) this.walk(d.dirs.get(name)!, full, depth + 1, items);
+      const sub = d.dirs.get(name)!;
+      const dirIgnored = ignored || !!sub.ignored;
+      items.push(this.dirItem(name, full, depth, isOpen, dirIgnored));
+      if (isOpen && sub.ignored && !this.ignoredIn.has(full)) void this.loadDir(full);
+      if (isOpen) this.walk(sub, full, depth + 1, items, dirIgnored);
     }
     for (const p of [...d.files].sort((a, b) => a.localeCompare(b))) items.push(this.fileItem(p, depth, false));
   }
 
-  private dirItem(name: string, full: string, depth: number, isOpen: boolean): KeyedItem<HTMLElement> {
+  private dirItem(name: string, full: string, depth: number, isOpen: boolean, ignored: boolean): KeyedItem<HTMLElement> {
     const s = this.status.get(full) ?? "";
     return {
       key: `d:${full}`,
-      sig: `${name}|${depth}|${isOpen}|${s}|${isOpen ? 0 : (this.notes.get(full) ?? 0)}`,
+      sig: `${name}|${depth}|${isOpen}|${s}|${isOpen ? 0 : (this.notes.get(full) ?? 0)}|${ignored}`,
       build: () => {
         const row = h(
           "div",
           { class: "files-row files-dir", "data-dir": full, role: "treeitem", "aria-expanded": String(isOpen), title: full.slice(0, -1), style: { paddingLeft: `${6 + depth * 14}px` } },
           twisty(isOpen),
-          h("span", { class: "files-name" + (s ? ` status-text-${s} files-changed` : "") }, name),
+          h("span", { class: "files-name" + (s ? ` status-text-${s} files-changed` : ignored ? " files-ignored" : "") }, name),
           // An open folder shows its files with their counts: only a closed folder counts its notes.
           isOpen ? "" : this.noteBadge(full),
         );
@@ -184,15 +241,16 @@ export class FilesPanel {
   private fileItem(path: string, depth: number, withDir: boolean): KeyedItem<HTMLElement> {
     const s = this.status.get(path) ?? "";
     const slash = path.lastIndexOf("/");
+    const ignored = this.ignored.has(path);
     return {
       key: `f:${path}`,
-      sig: `${depth}|${withDir}|${s}|${this.notes.get(path) ?? 0}`,
+      sig: `${depth}|${withDir}|${s}|${this.notes.get(path) ?? 0}|${ignored}`,
       build: () => {
         const row = h(
           "div",
           { class: "files-row files-file", "data-path": path, role: "treeitem", title: path, style: { paddingLeft: `${6 + depth * 14 + 16}px` } },
           fileIcon(path),
-          h("span", { class: "files-name" + (s ? ` status-text-${s} files-changed` : "") }, path.slice(slash + 1)),
+          h("span", { class: "files-name" + (s ? ` status-text-${s} files-changed` : ignored ? " files-ignored" : "") }, path.slice(slash + 1)),
           withDir && slash > 0 ? h("span", { class: "files-dir-hint muted-inline" }, path.slice(0, slash)) : "",
           this.noteBadge(path),
         );

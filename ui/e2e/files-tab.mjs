@@ -1,14 +1,21 @@
 // UI scenario for the Files tab: the files of the working tree as a tree of folders, the colors of the
-// local changes, a file without a change, a new file on disk, the search, and the keys Mod+` and Mod+1.
+// local changes, a file without a change, a new file on disk, the search, the files that git ignores, and
+// the keys Mod+` and Mod+1.
 // Start the dev server first (see README). Build a fresh repository with make-demo-repo.sh, then:
 // node e2e/files-tab.mjs <repo> <screenshot-dir>.
 // Set CHROMIUM to a Chromium binary when Playwright has no downloaded browser.
 import { chromium } from "playwright";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 const [,, repo, outDir] = process.argv;
 // A folder with a file, so that the tree has a folder.
 mkdirSync(`${repo}/docs/guide`, { recursive: true });
 writeFileSync(`${repo}/docs/guide/start.md`, "# Start\n");
+// Files that git ignores: a file and a folder. The exclude file of .git changes no file of the tree.
+appendFileSync(`${repo}/.git/info/exclude`, "/.env\n/build/\n");
+writeFileSync(`${repo}/.env`, "TOKEN=local\n");
+mkdirSync(`${repo}/build/out`, { recursive: true });
+writeFileSync(`${repo}/build/log.txt`, "built\n");
+writeFileSync(`${repo}/build/out/app.bin`, "bin\n");
 
 const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
 const page = await (await browser.newContext({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: 1.5 })).newPage();
@@ -156,6 +163,21 @@ check("Mod+W keeps the project open", !(await page.isVisible(".welcome-card")));
 // The last tab of a file closes: the log shows again, and the tabs hide.
 await page.click(".center-tab:has-text('arith.rs') .center-tab-close");
 await within("the log shows when no file is open", async () => (await page.isVisible(".log-row >> nth=0")) && !(await page.isVisible(".center-tabs")));
+
+// The files that git ignores show in gray. An ignored folder loads its entries when it opens.
+check("an ignored file shows in gray", (await nameClass(row(".env"))).includes("files-ignored"));
+check("an ignored folder shows in gray", (await nameClass(".files-dir[data-dir='build/']")).includes("files-ignored"));
+check("a tracked file is not gray", !(await nameClass(row("arith.rs"))).includes("files-ignored"));
+await page.click(".files-dir[data-dir='build/']");
+await within("the ignored folder shows its entries", async () => (await page.$(row("build/log.txt"))) !== null && (await page.$(".files-dir[data-dir='build/out/']")) !== null);
+check("a file in an ignored folder is gray", (await nameClass(row("build/log.txt"))).includes("files-ignored"));
+await page.click(".files-dir[data-dir='build/out/']");
+await within("a folder in an ignored folder opens", async () => (await page.$(row("build/out/app.bin"))) !== null);
+await shot("ft5-ignored");
+await page.click(row(".env"));
+await within("an ignored file opens in the center panel", async () => (await paneTitle()).endsWith(".env"));
+await page.click(".center-tab:has-text('.env') .center-tab-close");
+await within("the log shows again", async () => await page.isVisible(".log-row >> nth=0"));
 
 // Mod+1 shows the Branches tab, and a second press stays there.
 await page.click(".log-row >> nth=0");

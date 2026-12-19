@@ -396,6 +396,35 @@ impl Repo {
         Ok(FileContent { text, binary, size, missing: false, note })
     }
 
+    /// The files and folders of the working tree that git ignores, for the Files tab. A folder ends with
+    /// "/". With an empty `dir`, git gives them for the whole tree, and an ignored folder shows as one
+    /// entry. With a folder that git ignores, the entries come from the disk, one level deep. Links are
+    /// not followed. At most `MAX_IGNORED` entries come back.
+    pub fn ignored_files(&self, dir: &str) -> Result<Vec<String>> {
+        const MAX_IGNORED: usize = 10_000;
+        if dir.is_empty() {
+            let out = self.git(&["ls-files", "--others", "--ignored", "--exclude-standard", "--directory", "-z"])?;
+            let mut all: Vec<String> = out.split(|&b| b == 0).filter(|p| !p.is_empty()).map(|p| String::from_utf8_lossy(p).into_owned()).collect();
+            all.sort();
+            all.truncate(MAX_IGNORED);
+            return Ok(all);
+        }
+        let p = std::path::Path::new(dir);
+        if !dir.ends_with('/') || p.is_absolute() || p.components().any(|c| !matches!(c, std::path::Component::Normal(_))) {
+            return Err(GitError(format!("{dir} is not a folder inside the repository")));
+        }
+        let Ok(entries) = std::fs::read_dir(self.root.join(p)) else { return Ok(Vec::new()) };
+        let mut all = Vec::new();
+        for e in entries.flatten() {
+            let name = e.file_name().to_string_lossy().into_owned();
+            let is_dir = e.file_type().is_ok_and(|t| t.is_dir());
+            all.push(if is_dir { format!("{dir}{name}/") } else { format!("{dir}{name}") });
+        }
+        all.sort();
+        all.truncate(MAX_IGNORED);
+        Ok(all)
+    }
+
     /// An image of the repository as a `data:` URL, for the Markdown preview. None when the file is not
     /// there, is not an image type that the preview shows, or is larger than 5 MB. The path is relative
     /// to the root; an absolute path or a `..` part is refused, so no file outside the repository is read.

@@ -233,6 +233,9 @@ Monaco. These notes hold what earlier sessions learned. Read them before you cha
   scenarios use a small script in place of the app, and set the command back to empty at the end.
 - The Files tab (`files-panel.ts`, `files-flow.ts`, ``Mod+` ``, the first left tab): the files of the
   working tree from the query `worktree_files` (`git ls-files --cached --others --exclude-standard`).
+  The files that git ignores come from the query `ignored_files` (`Repo::ignored_files`) and show in
+  olive (`--ignored`): `git ls-files --ignored --directory` gives an ignored folder as one entry, and
+  the folder reads its entries from the disk when it opens. Go to File does not find ignored files.
   The folders are closed at first. It loads when the local changes change (`commitPanel.onLoad`), or
   when it shows after that. A click opens the file in the center panel in place of the log, as an IDE
   does: `centerTabs` (Log and a tab for each open file) and `fileHost` in `shell.ts`. The file shows in

@@ -178,7 +178,7 @@ function surfaces(name: string) {
   return { v, s, list };
 }
 
-const TEXT = ["--fg", "--muted", "--accent", "--local", "--remote", "--tag", "--head", "--added", "--deleted", "--renamed", "--ok", "--warn", "--danger"];
+const TEXT = ["--fg", "--muted", "--ignored", "--accent", "--local", "--remote", "--tag", "--head", "--added", "--deleted", "--renamed", "--ok", "--warn", "--danger"];
 
 for (const name of PALETTES) {
   test(`${name}: each text color has 4.5:1 on each surface over the brightest nebula`, () => {

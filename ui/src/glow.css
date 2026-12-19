@@ -10,6 +10,7 @@
   --bg: #171b27;
   --fg: #d3dae3;
   --muted: #aeb6ca;
+  --ignored: #cfc98a;
   --border: color-mix(in srgb, #343b56 70%, transparent);
   --panel: color-mix(in srgb, #1f2434 30%, transparent);
   --panel-2: color-mix(in srgb, #1c202f 20%, transparent);
@@ -38,6 +39,7 @@
   --bg: #1c1517;
   --fg: #d3dae3;
   --muted: #b4bbce;
+  --ignored: #d2cb8c;
   --border: color-mix(in srgb, #45333a 70%, transparent);
   --panel: color-mix(in srgb, #271d20 30%, transparent);
   --panel-2: color-mix(in srgb, #22191c 20%, transparent);
