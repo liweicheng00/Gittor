@@ -39,6 +39,7 @@ export class FilesPanel {
   private readonly list: HTMLElement;
   private readonly search: HTMLInputElement;
   private readonly count: HTMLElement;
+  private readonly copyNotes: HTMLButtonElement;
   private paths: string[] = [];
   /** The files and folders that git ignores, from the root of the tree. */
   private ignoredTop: string[] = [];
@@ -61,6 +62,8 @@ export class FilesPanel {
   /** A double click on a file, or Enter. */
   onActivate: (path: string) => void = () => {};
   onMenu: (path: string, e: MouseEvent) => void = () => {};
+  /** Copy All Notes: the open notes of all files. */
+  onCopyNotes: () => void = () => {};
   /** Gives the entries of an ignored folder. */
   onLoadDir: (dir: string) => Promise<string[]> = async () => [];
 
@@ -69,7 +72,9 @@ export class FilesPanel {
     this.count = h("span", { class: "files-count muted-inline" });
     this.list = h("div", { class: "files-list", tabIndex: 0, role: "tree" });
     copySource(this.list, () => this.selected && repoPath(this.selected));
-    this.el = h("div", { class: "files-panel" }, h("div", { class: "files-head" }, withClear(this.search), this.count), this.list);
+    this.copyNotes = h("button", { class: "icon-button files-copy-notes", title: "Copy All Notes", disabled: true }, icon("copy"));
+    this.copyNotes.addEventListener("click", () => this.onCopyNotes());
+    this.el = h("div", { class: "files-panel" }, h("div", { class: "files-head" }, withClear(this.search), this.count, this.copyNotes), this.list);
     this.search.addEventListener("input", () => this.render());
     this.list.addEventListener("keydown", (e) => this.onKey(e));
   }
@@ -162,6 +167,7 @@ export class FilesPanel {
     const same = next.size === this.notes.size && [...next].every(([k, v]) => this.notes.get(k) === v);
     if (same) return;
     this.notes = next;
+    this.copyNotes.disabled = next.size === 0;
     this.render();
   }
 

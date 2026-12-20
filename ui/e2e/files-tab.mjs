@@ -125,6 +125,9 @@ check("an open folder shows no count", (await page.$(".files-dir[data-dir='docs/
 await page.click(".files-dir[data-dir='docs/']");
 await within("a closed folder shows the count of its files", async () => ((await page.textContent(".files-dir[data-dir='docs/'] .files-notes").catch(() => "")) ?? "").trim() === "1");
 await page.click(".files-dir[data-dir='docs/']");
+// Copy All Notes in the head of the tab copies the open notes of all files, by path.
+await page.click(".files-copy-notes");
+await within("Copy All Notes copies the notes of all files", async () => (await page.evaluate(() => navigator.clipboard.readText())) === "arith.rs\nRename this file\n\narith.rs:1\nCheck this add\n\ndocs/guide/start.md\nExplain the start");
 await page.click(".center-tab:has-text('start.md') .center-tab-close");
 await page.click(".center-tab:has-text('arith.rs')");
 // The find button opens the find widget of the editor of the file.

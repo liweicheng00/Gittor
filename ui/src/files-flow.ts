@@ -15,7 +15,9 @@ import { openInEditor } from "./editor-flow";
 import { showHistory } from "./history-flow";
 import { keymap } from "./keyboard";
 import { LOCAL_NOTES_CHANGED, listLocalNotes, localNoteCounts, localNoteHandlers } from "./local-notes";
+import { formatNotes } from "./note-format";
 import { NotesPanel } from "./notes-panel";
+import { toast } from "./notify";
 import { visit } from "./nav";
 import { jumpToOid } from "./repo";
 import { settings } from "./settings";
@@ -193,6 +195,16 @@ filesPanel.onOpen = (path) => void openFile(path);
 // A double click or Enter opens the file too; the editor of the settings opens only from the menu or with its key.
 filesPanel.onActivate = (path) => void openFile(path);
 filesPanel.onLoadDir = (dir) => api.ignoredFiles(dir);
+// Copy All Notes: the open notes of all files of the working tree, by path.
+filesPanel.onCopyNotes = async () => {
+  const byPath = new Map<string, { line: number; endLine?: number; text: string }[]>();
+  for (const n of await api.localNotes("").catch(() => [])) {
+    if (!n.resolved) byPath.set(n.path, [...(byPath.get(n.path) ?? []), n]);
+  }
+  if (!byPath.size) return void toast("The files have no open notes.", "info");
+  const paths = [...byPath.keys()].sort((a, b) => a.localeCompare(b));
+  void copyText(paths.map((p) => formatNotes(p, byPath.get(p)!)).join("\n\n"));
+};
 filesPanel.onMenu = (path, e) => {
   const change = localChange(path);
   const ignored = filesPanel.isIgnored(path);
