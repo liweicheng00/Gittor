@@ -13,7 +13,12 @@ upstream: string | null,
 /**
  * The remote branch does not exist yet.
  */
-newBranch: boolean, outgoing: Array<OutgoingCommit>, 
+newBranch: boolean, 
+/**
+ * The remote branch is gone from the remote, but its tracking ref is still here: nobody fetched
+ * with prune since. The push creates the branch again.
+ */
+gone: boolean, outgoing: Array<OutgoingCommit>, 
 /**
  * Commits on the remote branch that are not in the local branch. A push without force is rejected.
  */

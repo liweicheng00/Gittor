@@ -228,6 +228,14 @@ export async function pushDialog(info: PushInfo, upTo?: string): Promise<PushCho
       infoTip(`${info.outgoing.length} commit(s) to push${info.outgoing.length >= 1000 ? " (the first 1000 are shown)" : ""}.`),
     ),
     warn,
+    info.gone
+      ? h(
+          "p",
+          { class: "dialog-note push-gone" },
+          `${info.upstream ?? info.remoteBranch} is gone from the remote`,
+          infoTip("Somebody deleted the branch on the remote, for example after a merge. The push creates it again."),
+        )
+      : h("span", { hidden: true }),
     h(
       "div",
       { class: "push-options" },

@@ -31,6 +31,9 @@ pub struct PushInfo {
     pub upstream: Option<String>,
     /// The remote branch does not exist yet.
     pub new_branch: bool,
+    /// The remote branch is gone from the remote, but its tracking ref is still here: nobody fetched
+    /// with prune since. The push creates the branch again.
+    pub gone: bool,
     pub outgoing: Vec<OutgoingCommit>,
     /// Commits on the remote branch that are not in the local branch. A push without force is rejected.
     pub behind: usize,
@@ -98,28 +101,54 @@ impl Repo {
             .or_else(|| remotes.first().cloned());
         let remote_branch = upstream.as_ref().filter(|u| Some(&u.0) == remote.as_ref()).map_or(branch.clone(), |u| u.1.clone());
         let tracking = remote.as_ref().map(|r| format!("refs/remotes/{r}/{remote_branch}"));
-        let exists = tracking.as_ref().is_some_and(|t| self.git(&["rev-parse", "-q", "--verify", t]).is_ok());
+        let mut exists = tracking.as_ref().is_some_and(|t| self.git(&["rev-parse", "-q", "--verify", t]).is_ok());
         let local = format!("refs/heads/{branch}");
-        let range: Vec<String> = match (&tracking, exists) {
-            (Some(t), true) => vec![format!("{t}..{local}")],
-            (Some(_), false) => vec![local.clone(), "--not".into(), format!("--remotes={}", remote.as_deref().unwrap_or(""))],
-            (None, _) => vec![local.clone()],
-        };
-        let mut args: Vec<String> = vec!["log".into(), format!("-n{MAX_OUTGOING}"), "--format=%H%x1f%s%x1f%an%x1f%ct".into()];
-        args.extend(range);
-        let argv: Vec<&str> = args.iter().map(String::as_str).collect();
-        let outgoing = text(self.git(&argv)?)
-            .lines()
-            .filter_map(|l| {
-                let mut p = l.split('\x1f');
-                Some(OutgoingCommit {
-                    oid: p.next()?.to_string(),
-                    subject: p.next()?.to_string(),
-                    author: p.next()?.to_string(),
-                    time: p.next()?.parse().ok()?,
+        // The commits of the local branch that the remote does not have. Without the remote branch, the
+        // other branches of the remote count, but not the old tracking ref of a branch that is gone.
+        let outgoing_of = |exists: bool| -> Result<Vec<OutgoingCommit>> {
+            let range: Vec<String> = match (&tracking, exists) {
+                (Some(t), true) => vec![format!("{t}..{local}")],
+                // The pattern of --exclude has no "refs/remotes/" before --remotes.
+                (Some(t), false) => vec![
+                    local.clone(),
+                    "--not".into(),
+                    format!("--exclude={}", t.trim_start_matches("refs/remotes/")),
+                    format!("--remotes={}", remote.as_deref().unwrap_or("")),
+                ],
+                (None, _) => vec![local.clone()],
+            };
+            let mut args: Vec<String> = vec!["log".into(), format!("-n{MAX_OUTGOING}"), "--format=%H%x1f%s%x1f%an%x1f%ct".into()];
+            args.extend(range);
+            let argv: Vec<&str> = args.iter().map(String::as_str).collect();
+            Ok(text(self.git(&argv)?)
+                .lines()
+                .filter_map(|l| {
+                    let mut p = l.split('\x1f');
+                    Some(OutgoingCommit {
+                        oid: p.next()?.to_string(),
+                        subject: p.next()?.to_string(),
+                        author: p.next()?.to_string(),
+                        time: p.next()?.parse().ok()?,
+                    })
                 })
-            })
-            .collect();
+                .collect())
+        };
+        let mut outgoing = outgoing_of(exists)?;
+        // Nothing to push by the tracking ref: ask the remote. The branch can be gone, for example after
+        // the merge of its pull request. Without the network, the answer of the tracking ref stays.
+        let mut gone = false;
+        if exists && outgoing.is_empty() {
+            if let Some(r) = &remote {
+                let spec = format!("refs/heads/{remote_branch}");
+                if let Ok(out) = self.git_write(&["ls-remote", "--heads", safe(r)?, &spec], &[]) {
+                    if out.trim().is_empty() {
+                        gone = true;
+                        exists = false;
+                        outgoing = outgoing_of(false)?;
+                    }
+                }
+            }
+        }
         let behind = match (&tracking, exists) {
             (Some(t), true) => text(self.git(&["rev-list", "--count", &format!("{local}..{t}")])?).parse().unwrap_or(0),
             _ => 0,
@@ -131,6 +160,7 @@ impl Repo {
             remote_branch,
             upstream: upstream.map(|(r, b)| format!("{r}/{b}")),
             new_branch: !exists,
+            gone,
             outgoing,
             behind,
         })

@@ -257,3 +257,27 @@ fn a_branch_whose_tracked_branch_is_gone() {
     assert!(refs.iter().find(|b| b.full == "refs/heads/old").unwrap().gone);
     assert!(!refs.iter().find(|b| b.full == "refs/heads/main").unwrap().gone);
 }
+
+#[test]
+fn push_again_after_the_remote_branch_is_gone() {
+    let (origin, _seed, mine) = setup("gone");
+    let repo = Repo::open(&mine).unwrap();
+    git(&mine, &["checkout", "-q", "-b", "feature"]);
+    commit(&mine, "x.txt", "x\n", "Feature 1");
+    assert!(repo.push("feature", "origin", "feature", false, true, false).unwrap().ok);
+    let info = repo.push_info(None).unwrap();
+    assert!(info.outgoing.is_empty() && !info.new_branch && !info.gone, "up to date");
+
+    // Somebody deletes the branch on the remote, for example after the merge of its pull request. The
+    // tracking ref stays here, because nobody fetched with prune.
+    git(&origin, &["branch", "-D", "feature"]);
+    assert!(!git(&mine, &["rev-parse", "origin/feature"]).is_empty());
+    let info = repo.push_info(None).unwrap();
+    assert!(info.gone && info.new_branch, "the push creates the branch again");
+    assert_eq!(info.outgoing.len(), 1, "the commit that main does not have");
+    assert_eq!(info.outgoing[0].subject, "Feature 1");
+    assert!(repo.push("feature", "origin", "feature", false, true, false).unwrap().ok);
+    assert!(!git(&origin, &["rev-parse", "feature"]).is_empty());
+    let info = repo.push_info(None).unwrap();
+    assert!(info.outgoing.is_empty() && !info.gone, "up to date again");
+}

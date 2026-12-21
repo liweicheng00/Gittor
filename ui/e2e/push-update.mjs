@@ -58,6 +58,25 @@ await page.waitForTimeout(1500);
 check("new branch is on the remote and tracked", git(repo, "config", "branch.topic/push-me.merge") === "refs/heads/topic/push-me");
 await clearToasts();
 
+// 2b. The branch is deleted on the remote, but its tracking ref stays here. Push does not say "up to
+// date": the dialog tells that the branch is gone, and the push creates it again.
+git(origin, "branch", "-D", "topic/push-me");
+check("the tracking ref is still here", git(repo, "rev-parse", "origin/topic/push-me") === git(repo, "rev-parse", "topic/push-me"));
+await page.click(".branch:has(.branch-name:text-is('topic/push-me'))", { button: "right" });
+await page.waitForTimeout(400);
+await page.click(".menu-item:has-text('Push…')");
+await within("the push dialog says that the branch is gone", async () => (await page.isVisible(".push-gone")) && (await page.isVisible(".push-new:not([hidden])")));
+await shot("p2b-push-gone");
+await page.click(".dialog-buttons button:has-text('Push')");
+await within("the push creates the remote branch again", async () => {
+  try {
+    return git(origin, "rev-parse", "topic/push-me") === git(repo, "rev-parse", "topic/push-me");
+  } catch {
+    return false;
+  }
+});
+await clearToasts();
+
 // 3. Update main (one commit behind): a fast-forward, with no dialog. The local changes stay.
 await switchTo("main");
 await page.click(".tb-button:has-text('Update')");
