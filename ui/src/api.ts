@@ -139,6 +139,8 @@ export interface RebaseOptions {
 
 export interface LogFilter {
   branches: string[];
+  /** Branches that the log hides. The history that they share with other branches stays. */
+  hidden?: string[];
   author: string;
   text: string;
   path: string;

@@ -177,6 +177,7 @@ sidebar.onContextMenu = (b, e) => {
     { separator: true },
     { label: "Go to Commit", action: () => void jumpToOid(b.oid, true) },
     { label: filterBar.filter.branches.includes(b.name) ? "Remove from Filter" : "Show Only This", action: () => filterBar.toggleBranch(b.name) },
+    { label: filterBar.hidden.includes(b.name) ? "Show in Log" : "Hide in Log", action: () => filterBar.setHidden([b.name], !filterBar.hidden.includes(b.name)) },
     {
       label: `Not in ${cur ?? "HEAD"}`,
       disabled: isCurrent || !app.view?.headOid,
@@ -217,6 +218,8 @@ sidebar.onMultiMenu = (refs, e) => {
   const n = (k: number, one: string, many: string) => (k === 1 ? one : `${k} ${many}`);
   // Only the actions that apply to the selection show.
   const items: MenuItem[] = [{ header: `${refs.length} selected` }, { label: "Show Only These", action: () => filterBar.set({ ...filterBar.filter, branches: names }, true) }];
+  const allHidden = names.every((n) => filterBar.hidden.includes(n));
+  items.push({ label: allHidden ? "Show in Log" : "Hide in Log", action: () => filterBar.setHidden(names, !allHidden) });
   if (refs.length === 2) items.push({ label: "Compare Branches…", action: () => compareBranches(names[0], names[1]) });
   const writes: MenuItem[] = [];
   const updatable = locals.filter((b) => b.upstream && !b.current);

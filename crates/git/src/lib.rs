@@ -534,6 +534,9 @@ pub struct LogFilter {
     /// Branch, remote or tag names. Empty means all refs. A name with a leading `^` excludes the commits
     /// of that ref, so `["feature", "^main"]` shows the commits of feature that are not in main.
     pub branches: Vec<String>,
+    /// Branch, remote or tag names that the log hides. A commit shows only when a ref that is not hidden
+    /// reaches it, so the history that a hidden branch shares with other branches stays.
+    pub hidden: Vec<String>,
     pub author: String,
     pub text: String,
     pub path: String,
@@ -556,7 +559,7 @@ impl LogFilter {
     }
 
     pub fn is_empty(&self) -> bool {
-        self.branches.is_empty() && !self.needs_git()
+        self.branches.is_empty() && self.hidden.is_empty() && !self.needs_git()
     }
 }
 
@@ -633,11 +636,13 @@ impl Repo {
         if filter.no_merges {
             args.push("--no-merges".into());
         }
-        if revs.is_empty() {
+        // Only excluded refs ("^main"): the commits of all refs that are not in them.
+        if revs.iter().all(|r| r.starts_with('^')) {
             args.extend(["--branches", "--remotes", "--tags"].map(String::from));
             if self.git(&["rev-parse", "-q", "--verify", "HEAD"]).is_ok() {
                 args.push("HEAD".into());
             }
+            args.extend(revs.iter().filter(|r| r.starts_with('^')).cloned());
         } else {
             args.extend(revs.iter().filter(|r| !r.starts_with('-')).cloned());
         }

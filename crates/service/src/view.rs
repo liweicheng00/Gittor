@@ -49,11 +49,17 @@ pub(crate) fn build_view(repo: &Repo, topo: &Topology, full: &PermanentLinearGra
     }
     let n = topo.oids.len();
     let mut visible = vec![true; n];
-    if !f.branches.is_empty() {
-        // Commits reachable from the chosen refs.
+    let include: Vec<&String> = f.branches.iter().filter(|b| !b.starts_with('^')).collect();
+    if !include.is_empty() || !f.hidden.is_empty() {
+        // Commits reachable from the chosen refs, or from all refs that are not hidden.
         let mut reach = vec![false; n];
-        let mut stack: Vec<usize> =
-            f.branches.iter().filter_map(|b| repo.resolve(b)).filter_map(|oid| topo.node_of(&oid)).collect();
+        let mut stack: Vec<usize> = if include.is_empty() {
+            let hidden = |r: &gittor_graph::RefInfo| f.hidden.contains(&r.name);
+            // A detached HEAD has the ref "HEAD" on its commit.
+            (0..n).filter(|&i| topo.refs[i].iter().any(|r| !hidden(r))).collect()
+        } else {
+            include.iter().filter(|b| !f.hidden.contains(b)).filter_map(|b| repo.resolve(b)).filter_map(|oid| topo.node_of(&oid)).collect()
+        };
         while let Some(node) = stack.pop() {
             if reach[node] {
                 continue;

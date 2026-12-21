@@ -15,7 +15,7 @@ export const DATE_OPTIONS: [string, string][] = [
 ];
 
 export function emptyFilter(): LogFilter {
-  return { branches: [], author: "", text: "", path: "", since: "" };
+  return { branches: [], hidden: [], author: "", text: "", path: "", since: "" };
 }
 
 export class FilterBar {
@@ -80,7 +80,7 @@ export class FilterBar {
     this.branchBtn.addEventListener("click", () => this.branchMenu());
     this.branchClear.addEventListener("click", (e) => {
       e.stopPropagation();
-      this.update({ branches: [], noMerges: false });
+      this.update({ branches: [], hidden: [], noMerges: false });
     });
     this.clear.addEventListener("click", () => this.set({ ...emptyFilter(), regex: this.value.regex, matchCase: this.value.matchCase }, true));
     const textBox = h("span", { class: "filter-text-box" }, this.text, this.regexBtn, this.caseBtn);
@@ -112,7 +112,7 @@ export class FilterBar {
       ],
       ...branchSections().map(([title, items]): PickerSection => [
         title,
-        items.map((i) => ({ ...i, current: this.value.branches.includes(i.value) })),
+        items.map((i) => ({ ...i, current: this.value.branches.includes(i.value), hidden: this.hidden.includes(i.value) })),
       ]),
     ];
     showBranchPicker(
@@ -123,7 +123,7 @@ export class FilterBar {
         else if (v === NO_MERGES) this.update({ noMerges: !this.value.noMerges });
         else this.toggleBranch(v);
       },
-      { multiple: true },
+      { multiple: true, onHide: (v) => this.setHidden([v], !this.hidden.includes(v)) },
     );
   }
 
@@ -137,6 +137,17 @@ export class FilterBar {
   toggleBranch(name: string) {
     const b = this.value.branches.includes(name) ? this.value.branches.filter((x) => x !== name) : [...this.value.branches, name];
     this.update({ branches: b });
+  }
+
+  /** The branches that the log hides. */
+  get hidden(): string[] {
+    return this.value.hidden ?? [];
+  }
+
+  /** Hides branches in the log, or shows them again. */
+  setHidden(names: string[], hide: boolean) {
+    const rest = this.hidden.filter((n) => !names.includes(n));
+    this.update({ hidden: hide ? [...rest, ...names] : rest });
   }
 
   setAuthors(names: string[]) {
@@ -170,12 +181,14 @@ export class FilterBar {
           ? `${include.join(", ") || "All"} not in ${exclude.join(", ")}`
           : `Branch: ${f.branches.length === 1 ? f.branches[0] : `${f.branches.length} selected`}`;
     if (f.noMerges) this.branchLabel.textContent += ", no merges";
-    this.branchBtn.classList.toggle("active", f.branches.length > 0 || !!f.noMerges);
+    const hidden = f.hidden ?? [];
+    if (hidden.length) this.branchLabel.textContent += `, ${hidden.length} hidden`;
+    this.branchBtn.classList.toggle("active", f.branches.length > 0 || hidden.length > 0 || !!f.noMerges);
     this.regexBtn.classList.toggle("on", !!f.regex);
     this.caseBtn.classList.toggle("on", !!f.matchCase);
-    this.branchBtn.title = f.branches.join(", ");
-    this.branchClear.hidden = f.branches.length === 0 && !f.noMerges;
-    this.clear.hidden = !(f.branches.length || f.author || f.text || f.path || f.since || f.noMerges);
+    this.branchBtn.title = [f.branches.join(", "), hidden.length ? `Hidden: ${hidden.join(", ")}` : ""].filter(Boolean).join("\n");
+    this.branchClear.hidden = f.branches.length === 0 && hidden.length === 0 && !f.noMerges;
+    this.clear.hidden = !(f.branches.length || hidden.length || f.author || f.text || f.path || f.since || f.noMerges);
     if (notify) await this.onChange(f);
   }
 

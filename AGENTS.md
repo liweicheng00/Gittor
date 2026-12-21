@@ -247,6 +247,12 @@ Monaco. These notes hold what earlier sessions learned. Read them before you cha
   star for each. Favorites come first. The UI setting `favoriteWorktrees` keeps them by the path of the
   main worktree, so each worktree of a repository shows the same favorites. The Branches tab has no
   worktrees.
+- Hidden branches in the log: `LogFilter.hidden` (names). `build_view` in `crates/service/src/view.rs`
+  starts at the refs that are not hidden, so a commit goes only when no other ref reaches it. This is not
+  `^branch` of "Not in", which takes away the shared history too. The UI: the eye of each row of the
+  branch filter (`onHide` of `showBranchPicker`), and Hide in Log in the menu of a branch. Like the other
+  filters, the hidden branches stay with the tab and do not come back after a restart. The scenario is
+  `hide-branches.mjs`.
 - Stale branches (`stale.ts`, unit tests): a local branch is stale when it has no commit for
   `settings.staleDays` days (30 by default, 0 turns the age off), or its tracked branch is gone. The days
   count back from the newest commit of all refs (`Sidebar.staleClock`). `make-demo-repo.sh` and

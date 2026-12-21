@@ -14,6 +14,8 @@ export interface PickerItem {
   current?: boolean;
   /** Muted text after the label, for example the author of the last commit. */
   detail?: string;
+  /** The log hides the branch: the row has an eye that is crossed out. */
+  hidden?: boolean;
 }
 
 /** A group of rows. A group with an empty title has no header, for example the options above the branches. */
@@ -22,6 +24,8 @@ export type PickerSection = [title: string, items: PickerItem[]];
 export interface PickerOptions {
   /** The picker stays open after a click, and shows the new state of the rows. */
   multiple?: boolean;
+  /** An eye at the end of each row of a branch hides it or shows it again. */
+  onHide?: (value: string) => void;
 }
 
 /** The groups of a branch picker, as in the branch switcher: Recent, Local and Remote. `skip` leaves out
@@ -96,12 +100,26 @@ export function showBranchPicker(
       for (const item of shown.slice(0, 80)) {
         const el = h(
           "button",
-          { class: "menu-item" + (item.current ? " current" : ""), title: item.value },
+          { class: "menu-item" + (item.current ? " current" : "") + (item.hidden ? " picker-hidden" : ""), title: item.value },
           // A picker with `multiple` checks its rows, as a menu does.
           h("span", { class: "menu-check" }, item.current ? (options.multiple ? "✓" : icon("current")) : ""),
           h("span", { class: "menu-label" }, item.label ?? item.value),
           h("span", { class: "menu-detail branch-author" }, item.detail ?? ""),
         );
+        if (title && options.onHide) {
+          const eye = h(
+            "span",
+            { class: "picker-eye", role: "button", title: item.hidden ? "Show in Log" : "Hide in Log", "aria-label": item.hidden ? "Show in Log" : "Hide in Log" },
+            icon(item.hidden ? "eye-off" : "eye"),
+          );
+          eye.addEventListener("click", (e) => {
+            e.stopPropagation();
+            options.onHide!(item.value);
+            render();
+            search.focus();
+          });
+          el.append(eye);
+        }
         el.addEventListener("click", () => pick(item.value));
         frag.append(el);
       }
