@@ -231,7 +231,7 @@ Monaco. These notes hold what earlier sessions learned. Read them before you cha
 - External apps: Open in Editor (`crates/service/src/editor.rs`, `editor-flow.ts`) and Open in Terminal
   (`terminal.rs`, `terminal-flow.ts`). Each runs a command of `settings.json` without a shell. The e2e
   scenarios use a small script in place of the app, and set the command back to empty at the end.
-- The Files tab (`files-panel.ts`, `files-flow.ts`, ``Mod+` ``, the first left tab): the files of the
+- The Files tab (`files-panel.ts`, `files-flow.ts`, `Mod+Shift+E`, the first left tab): the files of the
   working tree from the query `worktree_files` (`git ls-files --cached --others --exclude-standard`).
   The files that git ignores come from the query `ignored_files` (`Repo::ignored_files`) and show in
   olive (`--ignored`): `git ls-files --ignored --directory` gives an ignored folder as one entry, and
@@ -241,7 +241,8 @@ Monaco. These notes hold what earlier sessions learned. Read them before you cha
   does: `centerTabs` (Log and a tab for each open file) and `fileHost` in `shell.ts`. The file shows in
   its own `DiffView` with `showFile` (the text, without colors), the notes on local changes and
   `NotesPanel`. Show Diff in the menu shows the diff in the diff panel. `centerHooks.reset` closes the
-  files when another repository shows. ``Alt+` `` switches the project.
+  files when another repository shows. ``Alt+` `` switches the project, and ``Mod+` `` the app window
+  (`cycle_window` in `main.rs`).
 - The Worktrees tab (`worktree-panel.ts`, `worktree-flow.ts`, `Mod+3`, the fourth left tab, after
   Changes): the worktrees with a search (name, path, branch; `worktree-filter.ts` has unit tests) and a
   star for each. Favorites come first. The UI setting `favoriteWorktrees` keeps them by the path of the

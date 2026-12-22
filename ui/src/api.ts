@@ -553,6 +553,13 @@ export async function focusWindow(label: string): Promise<void> {
   await invoke("focus_window", { label });
 }
 
+/** Brings the next app window to the front, or the one before with step -1. A browser cannot. */
+export async function cycleWindow(step: 1 | -1): Promise<void> {
+  if (!inTauri) return;
+  const { invoke } = await import("@tauri-apps/api/core");
+  await invoke("cycle_window", { step });
+}
+
 /** Zooms the window. A browser has its own zoom keys, so the dev server zooms the page with CSS. */
 export async function setZoom(level: number): Promise<void> {
   if (inTauri) {

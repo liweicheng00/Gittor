@@ -118,6 +118,20 @@ fn focus_window(app: tauri::AppHandle, label: String) -> Result<(), String> {
     w.set_focus().map_err(|e| e.to_string())
 }
 
+/// Brings the next app window to the front (`step` 1), or the one before (`step` -1), as Cmd+` on macOS.
+/// The order is the main window, then the other windows by the order in which they opened.
+#[tauri::command]
+fn cycle_window(app: tauri::AppHandle, window: tauri::WebviewWindow, step: i32) -> Result<(), String> {
+    let mut labels: Vec<String> = app.webview_windows().into_keys().collect();
+    labels.sort_by_key(|l| (l != "main", l.trim_start_matches(|c: char| !c.is_ascii_digit()).parse::<u32>().unwrap_or(0)));
+    let Some(at) = labels.iter().position(|l| l == window.label()) else { return Ok(()) };
+    let next = &labels[(at as i32 + step).rem_euclid(labels.len() as i32) as usize];
+    if next == window.label() {
+        return Ok(());
+    }
+    focus_window(app, next.clone())
+}
+
 /// Starts the app again, for example after an update. On macOS, `open` starts it through Launch Services,
 /// so the new window comes to the front. The command waits for `open`, while this app is still in front.
 #[tauri::command]
@@ -251,7 +265,7 @@ fn main() {
             });
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![initial_path, call, set_zoom, open_window, focus_window, restart_app, updates_enabled])
+        .invoke_handler(tauri::generate_handler![initial_path, call, set_zoom, open_window, focus_window, cycle_window, restart_app, updates_enabled])
         .run(context)
         .expect("error while running Gittor");
 }

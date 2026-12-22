@@ -72,7 +72,7 @@ await refresh.hover();
 await within("the tooltip of Refresh names its keys", async () => (await refresh.getAttribute("title")) === "Refresh (Ctrl+R, F5)");
 // The tab Files has a hint too.
 await page.click(".lp-tab[aria-label^='Files']");
-await within("the Files tab shows its key", async () => (await hint()) === "Ctrl+`");
+await within("the Files tab shows its key", async () => (await hint()) === "Ctrl+Shift+E");
 await clearHint();
 // A key outside the keymap: Commit names Ctrl+Enter of the message field.
 await page.click(".lp-tab[aria-label^='Changes']");

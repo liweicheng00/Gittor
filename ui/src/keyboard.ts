@@ -1,5 +1,6 @@
 // The keymap actions and the key handler.
 
+import { cycleWindow } from "./api";
 import { back, forward } from "./nav";
 import { copySource, itemCopyText } from "./copy";
 import { copyText } from "./dom";
@@ -65,7 +66,7 @@ for (const a of [
     when: (t: HTMLElement) => !t.closest(".monaco-editor"),
   },
   { id: "goToFile", label: "Go to File", hint: "Double Shift also opens it.", defaults: ["Mod+Shift+O"], run: () => void showFileFinder() },
-  { id: "files", label: "Files Tab", defaults: ["Mod+`"], run: () => { showLeftTab("files"); filesPanel.focus(); } },
+  { id: "files", label: "Files Tab", defaults: ["Mod+Shift+E"], run: () => { showLeftTab("files"); filesPanel.focus(); } },
   {
     id: "branches",
     label: "Branches Tab",
@@ -110,6 +111,8 @@ for (const a of [
   },
   { id: "switchProject", label: "Switch Project", defaults: ["Alt+`"], run: () => switchProject(1) },
   { id: "switchProjectBack", label: "Switch Project (back)", defaults: ["Alt+Shift+`"], run: () => switchProject(-1) },
+  { id: "switchWindow", label: "Switch Window", defaults: ["Mod+`"], run: () => void cycleWindow(1) },
+  { id: "switchWindowBack", label: "Switch Window (back)", defaults: ["Mod+Shift+`"], run: () => void cycleWindow(-1) },
   ...projectKeys,
   { id: "openInEditor", label: "Open in Editor", defaults: ["F4"], run: (t: HTMLElement) => app.view && openInEditorHere(t) },
   {
