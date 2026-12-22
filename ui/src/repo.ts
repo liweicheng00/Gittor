@@ -157,7 +157,7 @@ async function toProjectWindow(path: string): Promise<boolean> {
     await focusWindow(owner).catch(() => {});
     return true;
   }
-  const at = { x: window.screenX + 40, y: window.screenY + 40, width: window.outerWidth, height: window.outerHeight };
+  const at: WindowPlace = { x: window.screenX + 40, y: window.screenY + 40, width: window.outerWidth, height: window.outerHeight, anchor: "window" };
   await openWindow(info.root, at).catch((e) => toast(`The window did not open: ${String(e).replace(/^Error: /, "")}`, "error"));
   return true;
 }

@@ -432,6 +432,9 @@ export interface WindowPlace {
   y: number;
   width: number;
   height: number;
+  /** In the app, the place comes from the native position of the mouse ("cursor") or of this window
+   * ("window"); x and y are a fallback. The web view does not give true screen positions everywhere. */
+  anchor?: "cursor" | "window";
 }
 
 /** Opens a repository in a new window: an app window, or a browser window for the dev server. */

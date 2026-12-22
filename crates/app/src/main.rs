@@ -43,7 +43,8 @@ fn updates_enabled(updates: State<'_, Updates>) -> bool {
 /// of the session. The command is async: a window made on the main thread of a
 /// synchronous command can deadlock on Windows.
 #[tauri::command(async)]
-fn open_window(app: tauri::AppHandle, window: tauri::WebviewWindow, path: String, x: f64, y: f64, width: f64, height: f64) -> Result<(), String> {
+#[allow(clippy::too_many_arguments)]
+fn open_window(app: tauri::AppHandle, window: tauri::WebviewWindow, path: String, x: f64, y: f64, width: f64, height: f64, anchor: Option<String>) -> Result<(), String> {
     // The new window gets the size of the window that opens it. The web view does not give its own outer
     // size on each platform, so the size of the caller comes from Tauri, and the arguments are a fallback.
     let (width, height) = match (window.inner_size(), window.scale_factor()) {
@@ -53,6 +54,8 @@ fn open_window(app: tauri::AppHandle, window: tauri::WebviewWindow, path: String
         }
         _ => (width, height),
     };
+    let (width, height) = (width.max(320.0), height.max(400.0));
+    let (x, y) = window_place(&app, &window, anchor.as_deref(), width, height).unwrap_or((x, y));
     static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1);
     let label = format!("repo-{}", NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed));
     let name = std::path::Path::new(&path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| path.clone());
@@ -60,7 +63,7 @@ fn open_window(app: tauri::AppHandle, window: tauri::WebviewWindow, path: String
     let builder = tauri::WebviewWindowBuilder::new(&app, label, tauri::WebviewUrl::default())
         .title(format!("{name} – Gittor"))
         .position(x, y)
-        .inner_size(width.max(320.0), height.max(400.0))
+        .inner_size(width, height)
         .min_inner_size(320.0, 400.0)
         .disable_drag_drop_handler()
         .initialization_script(format!("window.__GITTOR_WINDOW__ = {data};"));
@@ -70,6 +73,41 @@ fn open_window(app: tauri::AppHandle, window: tauri::WebviewWindow, path: String
     let builder = builder.title_bar_style(tauri::TitleBarStyle::Overlay).hidden_title(true);
     builder.build().map_err(|e| e.to_string())?;
     Ok(())
+}
+
+/// The place of a new window in logical units, from the native positions. The web view does not give
+/// true screen positions on each platform (WKWebView, WebKitGTK on Wayland). The anchor "cursor" puts the
+/// window under the mouse, for a tab that the user drags out. The anchor "window" puts it 40 points right
+/// and down from the window that opens it. The window stays in the work area of its monitor.
+fn window_place(app: &tauri::AppHandle, window: &tauri::WebviewWindow, anchor: Option<&str>, width: f64, height: f64) -> Option<(f64, f64)> {
+    let (px, py, scale, dx, dy) = match anchor? {
+        "cursor" => {
+            let p = app.cursor_position().ok()?;
+            let scale = app.primary_monitor().ok().flatten().map_or(1.0, |m| m.scale_factor());
+            (p.x, p.y, scale, -40.0, -20.0)
+        }
+        "window" => {
+            let p = window.outer_position().ok()?;
+            (p.x as f64, p.y as f64, window.scale_factor().ok()?, 40.0, 40.0)
+        }
+        _ => return None,
+    };
+    let monitor = app.monitor_from_point(px, py).ok().flatten().or_else(|| window.current_monitor().ok().flatten())?;
+    let area = monitor.work_area();
+    let m = monitor.scale_factor();
+    let left = area.position.x as f64 / m;
+    let top = area.position.y as f64 / m;
+    let (aw, ah) = (area.size.width as f64 / m, area.size.height as f64 / m);
+    Some((
+        keep_in(px / scale + dx, width, left, aw),
+        keep_in(py / scale + dy, height, top, ah),
+    ))
+}
+
+/// Moves a span of `size` that starts at `at` into the span of `len` that starts at `start`. A span that
+/// is too large starts at `start`.
+fn keep_in(at: f64, size: f64, start: f64, len: f64) -> f64 {
+    at.min(start + len - size).max(start)
 }
 
 /// Brings a window to the front: a repository shows in one window only.
@@ -216,4 +254,18 @@ fn main() {
         .invoke_handler(tauri::generate_handler![initial_path, call, set_zoom, open_window, focus_window, restart_app, updates_enabled])
         .run(context)
         .expect("error while running Gittor");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::keep_in;
+
+    #[test]
+    fn a_new_window_stays_in_the_work_area() {
+        assert_eq!(keep_in(100.0, 800.0, 0.0, 1440.0), 100.0);
+        assert_eq!(keep_in(1000.0, 800.0, 0.0, 1440.0), 640.0);
+        assert_eq!(keep_in(-50.0, 800.0, 0.0, 1440.0), 0.0);
+        assert_eq!(keep_in(2000.0, 800.0, 1440.0, 1920.0), 2000.0);
+        assert_eq!(keep_in(500.0, 2000.0, 0.0, 1440.0), 0.0);
+    }
 }

@@ -53,7 +53,7 @@ export function dragTab(root: string, down: MouseEvent, on: DragHandlers) {
     tab.classList.remove("dragging", "detaching");
     tab.style.transform = "";
     if (detach) {
-      on.detach({ x: e.screenX - 40, y: e.screenY - 20, width: window.outerWidth, height: window.outerHeight });
+      on.detach({ x: e.screenX - 40, y: e.screenY - 20, width: window.outerWidth, height: window.outerHeight, anchor: "cursor" });
       return;
     }
     // The new place: before the first other tab whose middle is right of the mouse.
