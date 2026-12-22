@@ -482,7 +482,6 @@ textarea.dialog-input { font-family: var(--mono, ui-monospace, monospace); font-
 
 /* sidebar extras */
 .group-action { margin-left: auto; }
-.branch.worktree .worktree-branch { color: var(--muted); font-size: 11px; margin-left: 6px; }
 .graph-tools { display: flex; gap: 2px; align-items: center; }
 .graph-tools .icon-button { padding: 0 4px; line-height: 16px; }
 .graph-tools .icon-button.active { color: var(--accent); }
@@ -498,8 +497,22 @@ textarea.dialog-input { font-family: var(--mono, ui-monospace, monospace); font-
 .files-list { flex: 1; min-height: 0; overflow: auto; outline: none; padding-bottom: 8px; }
 .worktree-panel { display: flex; flex-direction: column; min-height: 0; background: var(--panel-2); }
 .worktree-search { flex: 1; min-width: 0; margin: 6px 0 6px 8px; padding: 3px 8px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg); color: var(--fg); }
-.worktree-list { flex: 1; min-height: 0; overflow: auto; outline: none; padding: 2px 0 8px; }
-.worktree-list .branch { padding-left: 8px; }
+.worktree-list { flex: 1; min-height: 0; overflow: auto; outline: none; padding: 2px 8px 8px; display: flex; flex-direction: column; gap: 6px; }
+/* A worktree is a card of three lines: name and age, purpose, branch and counts. */
+.worktree-list .worktree { flex: none; display: flex; flex-direction: column; align-items: stretch; gap: 3px; padding: 7px 9px; border: 1px solid var(--border); border-radius: 7px; background: var(--bg); }
+.worktree-list .worktree:hover { background: var(--hover); }
+.worktree-list .worktree.current { border-color: var(--accent); }
+.worktree-list .worktree.selected { background: var(--select); }
+.worktree-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.worktree-list .branch-name { font-weight: 600; }
+.worktree-age { flex: none; color: var(--muted); font-size: 11px; }
+.worktree-purpose { min-height: 1.4em; white-space: normal; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.worktree-purpose.none { color: var(--muted); }
+.worktree-facts { font-size: 11px; color: var(--muted); gap: 8px; }
+.worktree-branch { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.worktree-gone { flex: none; padding: 0 5px; border: 1px solid var(--border); border-radius: 8px; }
+.worktree-count { flex: none; display: inline-flex; align-items: center; gap: 2px; }
+.worktree-count.changed { color: var(--renamed); }
 .worktree-empty { padding: 6px 10px; }
 .worktree-add { font-size: 15px; }
 .files-row { display: flex; align-items: center; gap: 5px; padding-top: 2px; padding-bottom: 2px; padding-right: 8px; white-space: nowrap; cursor: default; }

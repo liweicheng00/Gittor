@@ -411,6 +411,7 @@ export async function loadLocalChanges(filesOnly = false) {
   } catch (e) {
     commitPanel.clear(`The local changes could not be loaded: ${String(e).replace(/^Error: /, "")}`);
   }
+  worktreePanel.onStale();
   const n = commitPanel.changeCount;
   setTabLabel(tabCommit, "Changes", n);
   if (filesOnly) {

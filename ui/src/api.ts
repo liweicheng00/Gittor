@@ -52,6 +52,7 @@ import type { UndoAction } from "./bindings/UndoAction";
 import type { ViewResult } from "./bindings/ViewResult";
 import type { Worktree } from "./bindings/Worktree";
 import type { WorktreeBlockers } from "./bindings/WorktreeBlockers";
+import type { WorktreeDetails } from "./bindings/WorktreeDetails";
 import type { GlobalIgnore } from "./bindings/GlobalIgnore";
 import type { RepoInfo } from "./bindings/RepoInfo";
 import type { IgnoreMatch } from "./bindings/IgnoreMatch";
@@ -74,6 +75,7 @@ export type {
   MergedBranches,
   MermaidSvg,
   WorktreeBlockers,
+  WorktreeDetails,
   GlobalIgnore,
   RepoInfo,
   IgnoreMatch,
@@ -345,6 +347,7 @@ export const api = {
   runOp: (op: Op) => call<OpOutcome>("run_op", op),
   worktrees: () => call<Worktree[]>("worktrees"),
   worktreeBlockers: (path: string) => call<WorktreeBlockers>("worktree_blockers", { path }),
+  worktreeDetails: () => call<WorktreeDetails[]>("worktree_details"),
   recentBranches: () => call<RecentBranch[]>("recent_branches"),
   localChanges: () => call<LocalChanges>("local_changes"),
   changeListOp: (op: ChangeListOp) => call<LocalChanges>("changelist_op", op),

@@ -148,6 +148,7 @@ export function showLeftTab(tab: "branches" | "commit" | "stash" | "reviews" | "
   tabWorktrees.classList.toggle("on", tab === "worktrees");
   worktreePanel.el.hidden = tab !== "worktrees";
   if (tab === "files") leftTabHooks.files();
+  if (tab === "worktrees") leftTabHooks.worktrees();
 }
 /** The narrow layout: shows the Log tab. In the other layouts the log always shows. */
 export function showLogTab() {

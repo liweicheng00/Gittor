@@ -1,13 +1,14 @@
 // The Worktrees tab: the worktrees of the repository, with a search and favorites. Favorite worktrees come
-// first. The star filter shows only the favorites and the current worktree.
+// first. The star filter shows only the favorites and the current worktree. Each worktree is a card: its
+// name and the age of its last commit, what it is for (its newest commit), and its branch with the counts.
 
 import { copySource } from "./copy";
-import type { Worktree } from "./api";
+import type { Worktree, WorktreeDetails } from "./api";
 import { h, icon } from "./dom";
 import { type KeyedItem, reconcile } from "./keyed";
 import { pathLabels } from "./path-labels";
 import { withClear } from "./search-clear";
-import { worktreeMatches, worktreeOrder } from "./worktree-filter";
+import { shortAge, worktreeMatches, worktreeOrder, worktreePurpose } from "./worktree-filter";
 
 export class WorktreePanel {
   readonly el: HTMLElement;
@@ -16,6 +17,8 @@ export class WorktreePanel {
   private readonly favBtn: HTMLButtonElement;
   private readonly count: HTMLElement;
   private worktrees: Worktree[] = [];
+  /** The details by path. They load after the list, and the old ones stay until the new ones are there. */
+  private details = new Map<string, WorktreeDetails>();
   private favorites = new Set<string>();
   private onlyFavorites = false;
   private selected = "";
@@ -23,6 +26,8 @@ export class WorktreePanel {
   onMenu: (w: Worktree, e: MouseEvent) => void = () => {};
   onAdd: () => void = () => {};
   onToggleFavorite: (w: Worktree) => void = () => {};
+  /** The worktrees or the local changes loaded again, so the details can be old. */
+  onStale: () => void = () => {};
 
   constructor() {
     this.search = h("input", { class: "worktree-search", type: "search", placeholder: "Search worktrees", spellcheck: false });
@@ -71,6 +76,11 @@ export class WorktreePanel {
     this.render();
   }
 
+  setDetails(details: WorktreeDetails[]) {
+    this.details = new Map(details.map((d) => [d.path, d]));
+    this.render();
+  }
+
   focus() {
     this.search.focus();
     this.search.select();
@@ -82,7 +92,7 @@ export class WorktreePanel {
     const labels = pathLabels(this.worktrees.map((w) => w.path));
     const all = this.worktrees.map((w, i) => ({ w, label: labels[i] ?? w.path, path: w.path }));
     const q = this.search.value;
-    const shown = all.filter(({ w, label }) => worktreeMatches(w, label, q) && (!this.onlyFavorites || w.current || this.favorites.has(w.path)));
+    const shown = all.filter(({ w, label }) => worktreeMatches(w, label, q, this.details.get(w.path)?.subjects) && (!this.onlyFavorites || w.current || this.favorites.has(w.path)));
     return worktreeOrder(shown, this.favorites);
   }
 
@@ -96,10 +106,12 @@ export class WorktreePanel {
     if (!rows.some((r) => r.w.path === this.selected)) this.selected = "";
     const items: KeyedItem<HTMLElement>[] = rows.map(({ w, label }) => {
       const fav = this.favorites.has(w.path);
+      const d = this.details.get(w.path);
+      const age = d?.time ? shortAge(d.time, Date.now() / 1000) : "";
       return {
         key: w.path,
-        sig: JSON.stringify([w, label, fav]),
-        build: () => this.row(w, label, fav),
+        sig: JSON.stringify([w, label, fav, d, age]),
+        build: () => this.row(w, label, fav, d, age),
       };
     });
     if (!rows.length) {
@@ -111,8 +123,16 @@ export class WorktreePanel {
     for (const r of this.list.querySelectorAll<HTMLElement>(".worktree")) r.classList.toggle("selected", r.dataset.path === this.selected);
   }
 
-  private row(w: Worktree, label: string, fav: boolean): HTMLElement {
-    const detail = w.branch ?? (w.detached ? `detached ${w.head?.slice(0, 8) ?? ""}` : w.bare ? "bare" : "");
+  private row(w: Worktree, label: string, fav: boolean, d: WorktreeDetails | undefined, age: string): HTMLElement {
+    const branch = w.branch ?? (w.detached ? `detached ${w.head?.slice(0, 8) ?? ""}` : w.bare ? "bare" : "");
+    const purpose = w.prunable ? { text: "The folder is missing", none: true } : worktreePurpose(d);
+    const count = (cls: string, name: string, n: number, title: string) => h("span", { class: `worktree-count ${cls}`, title }, icon(name), String(n));
+    const tooltip = [
+      w.path,
+      w.locked ? "locked" : "",
+      w.prunable ? "prunable: the folder is missing" : "",
+      ...(d?.subjects.length ? ["", w.main ? "Last commit:" : "Newest commits:", ...d.subjects.map((s) => `• ${s}`)] : []),
+    ];
     const favBtn = h("button", { class: "fav-toggle" + (fav ? " on" : ""), title: fav ? "Remove from favorites" : "Add to favorites" }, icon(fav ? "star-filled" : "star"));
     favBtn.addEventListener("dblclick", (e) => e.stopPropagation());
     favBtn.addEventListener("click", (e) => {
@@ -124,13 +144,27 @@ export class WorktreePanel {
       {
         class: "branch worktree" + (w.current ? " current" : "") + (fav ? " favorite" : ""),
         "data-path": w.path,
-        title: `${w.path}${w.locked ? "\nlocked" : ""}${w.prunable ? "\nprunable: the folder is missing" : ""}`,
+        title: tooltip.filter((t, i) => t || i > 2).join("\n"),
       },
-      h("span", { class: "branch-icon" + (w.current ? " current" : "") }, icon("worktree")),
-      h("span", { class: "branch-name" }, label),
-      h("span", { class: "worktree-branch" }, detail),
-      w.prunable ? h("span", { class: "behind" }, "missing") : w.locked ? h("span", { class: "muted-inline", title: "Locked" }, icon("lock")) : "",
-      favBtn,
+      h(
+        "div",
+        { class: "worktree-line" },
+        h("span", { class: "branch-icon" + (w.current ? " current" : "") }, icon("worktree")),
+        h("span", { class: "branch-name" }, label),
+        w.locked ? h("span", { class: "muted-inline", title: "Locked" }, icon("lock")) : "",
+        favBtn,
+        age ? h("span", { class: "worktree-age", title: `Last commit: ${new Date(d!.time * 1000).toLocaleString()}` }, age) : "",
+      ),
+      h("div", { class: "worktree-purpose" + (purpose.none ? " none" : "") }, purpose.text),
+      h(
+        "div",
+        { class: "worktree-line worktree-facts" },
+        h("span", { class: "worktree-branch" }, branch),
+        w.prunable ? h("span", { class: "behind" }, "missing") : "",
+        d?.gone ? h("span", { class: "worktree-gone", title: "The tracked branch is gone from the remote" }, "gone") : "",
+        d?.own ? count("own", "log", d.own, `${d.own} commit${d.own === 1 ? "" : "s"} that the main branch does not have`) : "",
+        d?.changed ? count("changed", "edit", d.changed, `${d.changed} file${d.changed === 1 ? "" : "s"} with changes that are not committed`) : "",
+      ),
     );
     el.addEventListener("click", () => this.select(w.path));
     el.addEventListener("dblclick", () => !w.current && this.onOpen(w));

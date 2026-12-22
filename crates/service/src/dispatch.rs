@@ -81,6 +81,7 @@ impl Service {
             "repo_state" => serde_json::to_string(&self.state()?),
             "worktrees" => serde_json::to_string(&self.worktrees()?),
             "worktree_blockers" => serde_json::to_string(&self.worktree_blockers(parse(body)?)?),
+            "worktree_details" => serde_json::to_string(&self.worktree_details()?),
             "recent_branches" => serde_json::to_string(&self.recent_branches()?),
             "rewrite_check" => serde_json::to_string(&self.rewrite_check(parse(body)?)?),
             "rewrite_range" => serde_json::to_string(&self.rewrite_range(parse(body)?)?),
