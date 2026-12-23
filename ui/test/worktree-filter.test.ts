@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Worktree, WorktreeDetails } from "../src/api";
-import { shortAge, worktreeMatches, worktreeOrder, worktreePurpose } from "../src/worktree-filter.ts";
+import { folderTitle, shortAge, worktreeMatches, worktreeOrder, worktreePlaces, worktreePurpose } from "../src/worktree-filter.ts";
 
 const wt = (path: string, branch: string | null): Worktree => ({ path, head: "abc", branch, detached: !branch, bare: false, locked: false, prunable: false, current: false, main: false });
 
@@ -41,4 +41,25 @@ test("the age is short", () => {
   const day = 86400;
   const ages: [number, string][] = [[-5, "now"], [59, "now"], [300, "5m"], [3 * 3600, "3h"], [2 * day, "2d"], [21 * day, "3w"], [150 * day, "5mo"], [800 * day, "2y"]];
   for (const [s, text] of ages) assert.equal(shortAge(1e9 - s, 1e9), text);
+});
+
+const places = (...paths: string[]) => worktreePlaces(paths.map((path, i) => ({ path, main: i === 0 }))).map((p) => `${p.dir} | ${p.label}`);
+
+test("the folder of a worktree groups it", () => {
+  assert.deepEqual(places("/w/app", "/w/app-fix", "/w/app/.trees/one", "/w/app/.trees/two"), [
+    "/w | app", "/w | app-fix", "/w/app/.trees | one", "/w/app/.trees | two",
+  ]);
+});
+
+test("a folder for each worktree with the name of the repository makes no group of its own", () => {
+  assert.deepEqual(places("/w/app", "/tool/id-1/app", "/tool/id-2/app"), ["/w | app", "/tool | id-1/app", "/tool | id-2/app"]);
+  // The same name in a folder with other worktrees stays in that folder.
+  assert.deepEqual(places("/w/app", "/a/fix", "/a/x", "/b/fix", "/b/y"), ["/w | app", "/a | fix", "/a | x", "/b | fix", "/b | y"]);
+});
+
+test("the title of a group is short", () => {
+  assert.equal(folderTitle("/Users/me/work/app/.claude/worktrees", "/Users/me/work/app"), "app/.claude/worktrees");
+  assert.equal(folderTitle("/Users/me/work/app-old", "/Users/me/work/app"), "~/work/app-old");
+  assert.equal(folderTitle("/Users/me", "/x/app"), "~");
+  assert.equal(folderTitle("/opt/trees", "/x/app"), "/opt/trees");
 });

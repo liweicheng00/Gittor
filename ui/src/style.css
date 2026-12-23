@@ -506,12 +506,19 @@ textarea.dialog-input { font-family: var(--mono, ui-monospace, monospace); font-
 .worktree-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .worktree-list .branch-name { font-weight: 600; }
 .worktree-age { flex: none; color: var(--muted); font-size: 11px; }
-.worktree-purpose { min-height: 1.4em; white-space: normal; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.worktree-purpose.none { color: var(--muted); }
-.worktree-facts { font-size: 11px; color: var(--muted); gap: 8px; }
+/* The subject of a commit is only a hint, so it is quieter than the name and the branch. */
+.worktree-purpose { min-height: 1.4em; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+.worktree-purpose.none { font-style: italic; }
+.worktree-facts { font-size: 12px; gap: 8px; }
 .worktree-branch { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.worktree-gone { flex: none; padding: 0 5px; border: 1px solid var(--border); border-radius: 8px; }
-.worktree-count { flex: none; display: inline-flex; align-items: center; gap: 2px; }
+.worktree-facts > :not(.worktree-branch) { font-size: 11px; }
+.worktree-list .worktree-group { flex: none; padding: 4px 2px 0; }
+.worktree-folder { display: flex; min-width: 0; white-space: nowrap; }
+.worktree-folder-start, .worktree-folder-end { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.worktree-folder-start { flex: 0 1 auto; }
+.worktree-folder-end { flex: none; max-width: 100%; }
+.worktree-gone { flex: none; color: var(--muted); padding: 0 5px; border: 1px solid var(--border); border-radius: 8px; }
+.worktree-count { flex: none; color: var(--muted); display: inline-flex; align-items: center; gap: 2px; }
 .worktree-count.changed { color: var(--renamed); }
 .worktree-empty { padding: 6px 10px; }
 .worktree-add { font-size: 15px; }

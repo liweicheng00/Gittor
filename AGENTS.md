@@ -248,6 +248,13 @@ Monaco. These notes hold what earlier sessions learned. Read them before you cha
   star for each. Favorites come first. The UI setting `favoriteWorktrees` keeps them by the path of the
   main worktree, so each worktree of a repository shows the same favorites. The Branches tab has no
   worktrees.
+  Each worktree is a card. The query `worktree_details` (`Repo::worktree_details`) gives its newest commits
+  and their count: the commits that main, master, develop and the default branch of origin do not have. It
+  runs `git status` in each worktree, so `worktree-flow.ts` loads it only while the tab shows: after a load
+  of the local changes, and when the window gets the focus (the watcher does not see the other worktrees).
+  The owner wants the subject of the commit as a quiet hint, below the name. The cards are in groups by the
+  folder that holds them (`worktreePlaces`); one folder alone shows no header. A tool that makes
+  "<id>/<repository>" for each worktree gets one group. The scenario is `worktree-cards.mjs`.
 - Hidden branches in the log: `LogFilter.hidden` (names). `build_view` in `crates/service/src/view.rs`
   starts at the refs that are not hidden, so a commit goes only when no other ref reaches it. This is not
   `^branch` of "Not in", which takes away the shared history too. The UI: the eye of each row of the

@@ -1,4 +1,4 @@
-// The search, the order and the texts of the cards of the Worktrees tab. This module imports nothing at run time, for its unit tests.
+// The search, the groups by folder, the order and the texts of the cards of the Worktrees tab. This module imports nothing at run time, for its unit tests.
 
 import type { Worktree, WorktreeDetails } from "./api";
 
@@ -12,6 +12,35 @@ export function worktreeMatches(w: Worktree, label: string, query: string, subje
 /** The order of the rows: the favorites first, then the others, each in the order of git. */
 export function worktreeOrder<T extends { path: string }>(items: T[], favorites: Set<string>): T[] {
   return [...items.filter((w) => favorites.has(w.path)), ...items.filter((w) => !favorites.has(w.path))];
+}
+
+const parentOf = (path: string) => path.slice(0, path.lastIndexOf("/")) || "/";
+const baseOf = (path: string) => path.slice(path.lastIndexOf("/") + 1);
+
+/**
+ * The folder that groups each worktree, and its name in the group, in the order of `items`. The folder is
+ * the one that holds the worktree. Some tools make a folder for each worktree, with the name of the
+ * repository in it: "<id>/app". There the folder above groups them, and the name is "<id>/app".
+ */
+export function worktreePlaces(items: { path: string; main: boolean }[]): { dir: string; label: string }[] {
+  const count = (of: (path: string) => string) => {
+    const n = new Map<string, number>();
+    for (const { path } of items) n.set(of(path), (n.get(of(path)) ?? 0) + 1);
+    return n;
+  };
+  const names = count(baseOf);
+  const folders = count(parentOf);
+  return items.map(({ path, main }) => {
+    const dir = parentOf(path);
+    const own = !main && names.get(baseOf(path))! > 1 && folders.get(dir) === 1 && dir !== "/";
+    return own ? { dir: parentOf(dir), label: `${baseOf(dir)}/${baseOf(path)}` } : { dir, label: baseOf(path) };
+  });
+}
+
+/** The title of a group: a folder in the main worktree starts at its name, and the home folder is "~". */
+export function folderTitle(dir: string, main: string): string {
+  if (main && (dir === main || dir.startsWith(`${main}/`))) return baseOf(main) + dir.slice(main.length);
+  return dir.replace(/^(\/Users\/[^/]+|\/home\/[^/]+|\/root|[A-Za-z]:\/Users\/[^/]+)(?=\/|$)/, "~");
 }
 
 /** The line of a card that tells what the worktree is for: its newest commit. `none`: it has none yet. */
