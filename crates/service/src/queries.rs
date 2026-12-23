@@ -7,7 +7,7 @@ use gittor_git::merge::MergeSides;
 use gittor_git::ops::{RepoState, RewriteCheck, RewriteRange};
 use gittor_git::remote::PushInfo;
 use gittor_git::stash::{Stash, StashDetail};
-use gittor_git::worktree::{RecentBranch, Worktree};
+use gittor_git::worktree::{RecentBranch, Worktree, WorktreeDetails};
 use gittor_git::{BranchInfo, Repo, Rev};
 
 impl Service {
@@ -17,6 +17,11 @@ impl Service {
 
     pub fn worktrees(&self) -> Result<Vec<Worktree>> {
         self.with_repo(|r| r.worktrees().map_err(err))
+    }
+
+    /// What each worktree is for, and its state, for the cards of the Worktrees tab.
+    pub fn worktree_details(&self) -> Result<Vec<WorktreeDetails>> {
+        self.with_repo(|r| r.worktree_details().map_err(err))
     }
 
     /// What stops the removal of a worktree without --force.

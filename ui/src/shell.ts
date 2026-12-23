@@ -122,7 +122,7 @@ commitPanel.el.append(submodulePanel.el);
 const lpTabs = h("div", { class: "lp-tabs" }, tabFiles, tabBranches, tabCommit, tabWorktrees, tabStash, tabReviews, tabLog);
 const leftPane = h("aside", { class: "leftpane" }, lpTabs, sidebar.el, commitPanel.el, stashPanel.el, reviewPanel.el, filesPanel.el, worktreePanel.el);
 /** Called when the Files tab shows, so that it can load its files. */
-export const leftTabHooks = { files: () => {} };
+export const leftTabHooks = { files: () => {}, worktrees: () => {} };
 /** Shows a left tab. With `reveal`, a hidden left pane shows again; the start of the app does not reveal it,
  * so View › Left Panel stays off after a reload. */
 export function showLeftTab(tab: "branches" | "commit" | "stash" | "reviews" | "files" | "worktrees", reveal = true) {
@@ -148,6 +148,7 @@ export function showLeftTab(tab: "branches" | "commit" | "stash" | "reviews" | "
   tabWorktrees.classList.toggle("on", tab === "worktrees");
   worktreePanel.el.hidden = tab !== "worktrees";
   if (tab === "files") leftTabHooks.files();
+  if (tab === "worktrees") leftTabHooks.worktrees();
 }
 /** The narrow layout: shows the Log tab. In the other layouts the log always shows. */
 export function showLogTab() {

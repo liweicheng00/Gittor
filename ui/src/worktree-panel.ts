@@ -1,13 +1,20 @@
 // The Worktrees tab: the worktrees of the repository, with a search and favorites. Favorite worktrees come
-// first. The star filter shows only the favorites and the current worktree.
+// first. The star filter shows only the favorites and the current worktree. Each worktree is a card: its
+// name and the age of its last commit, the subject of its newest commit, and its branch with the counts.
+// The cards are in groups by the folder that holds them. One folder alone shows no group.
 
 import { copySource } from "./copy";
-import type { Worktree } from "./api";
+import type { Worktree, WorktreeDetails } from "./api";
 import { h, icon } from "./dom";
+import type { IconName } from "./icons";
 import { type KeyedItem, reconcile } from "./keyed";
-import { pathLabels } from "./path-labels";
 import { withClear } from "./search-clear";
-import { worktreeMatches, worktreeOrder } from "./worktree-filter";
+import { folderTitle, shortAge, worktreeMatches, worktreeOrder, worktreePlaces, worktreePurpose } from "./worktree-filter";
+
+interface Row {
+  w: Worktree;
+  label: string;
+}
 
 export class WorktreePanel {
   readonly el: HTMLElement;
@@ -16,13 +23,19 @@ export class WorktreePanel {
   private readonly favBtn: HTMLButtonElement;
   private readonly count: HTMLElement;
   private worktrees: Worktree[] = [];
+  /** The details by path. They load after the list, and the old ones stay until the new ones are there. */
+  private details = new Map<string, WorktreeDetails>();
   private favorites = new Set<string>();
   private onlyFavorites = false;
+  /** The folders of the closed groups. A search opens them all. */
+  private closed = new Set<string>();
   private selected = "";
   onOpen: (w: Worktree) => void = () => {};
   onMenu: (w: Worktree, e: MouseEvent) => void = () => {};
   onAdd: () => void = () => {};
   onToggleFavorite: (w: Worktree) => void = () => {};
+  /** The worktrees or the local changes loaded again, so the details can be old. */
+  onStale: () => void = () => {};
 
   constructor() {
     this.search = h("input", { class: "worktree-search", type: "search", placeholder: "Search worktrees", spellcheck: false });
@@ -71,38 +84,61 @@ export class WorktreePanel {
     this.render();
   }
 
+  setDetails(details: WorktreeDetails[]) {
+    this.details = new Map(details.map((d) => [d.path, d]));
+    this.render();
+  }
+
   focus() {
     this.search.focus();
     this.search.select();
   }
 
-  /** The rows that show now, in their order, with their short names. */
-  private rows(): { w: Worktree; label: string }[] {
-    // Worktrees with the same folder name show the folders above them too.
-    const labels = pathLabels(this.worktrees.map((w) => w.path));
-    const all = this.worktrees.map((w, i) => ({ w, label: labels[i] ?? w.path, path: w.path }));
+  /** The groups that show now, the folder of the main worktree first. Each has its favorites first. */
+  private groups(): { dir: string; open: boolean; rows: Row[] }[] {
+    const places = worktreePlaces(this.worktrees);
     const q = this.search.value;
-    const shown = all.filter(({ w, label }) => worktreeMatches(w, label, q) && (!this.onlyFavorites || w.current || this.favorites.has(w.path)));
-    return worktreeOrder(shown, this.favorites);
+    const byDir = new Map<string, (Row & { path: string })[]>();
+    this.worktrees.forEach((w, i) => {
+      const { dir, label } = places[i];
+      if (!worktreeMatches(w, label, q, this.details.get(w.path)?.subjects)) return;
+      if (this.onlyFavorites && !w.current && !this.favorites.has(w.path)) return;
+      byDir.set(dir, [...(byDir.get(dir) ?? []), { w, label, path: w.path }]);
+    });
+    return [...byDir].map(([dir, rows]) => ({ dir, open: !!q.trim() || !this.grouped() || !this.closed.has(dir), rows: worktreeOrder(rows, this.favorites) }));
+  }
+
+  /** The worktrees are in more than one folder. */
+  private grouped(): boolean {
+    return new Set(worktreePlaces(this.worktrees).map((p) => p.dir)).size > 1;
   }
 
   private visible(): Worktree[] {
-    return this.rows().map((r) => r.w);
+    return this.groups().flatMap((g) => (g.open ? g.rows.map((r) => r.w) : []));
   }
 
   private render() {
     this.count.textContent = String(this.worktrees.length);
-    const rows = this.rows();
+    const groups = this.groups();
+    const grouped = this.grouped();
+    const main = this.worktrees.find((w) => w.main)?.path ?? "";
+    const rows = groups.flatMap((g) => (g.open ? g.rows : []));
     if (!rows.some((r) => r.w.path === this.selected)) this.selected = "";
-    const items: KeyedItem<HTMLElement>[] = rows.map(({ w, label }) => {
-      const fav = this.favorites.has(w.path);
-      return {
-        key: w.path,
-        sig: JSON.stringify([w, label, fav]),
-        build: () => this.row(w, label, fav),
-      };
-    });
-    if (!rows.length) {
+    const items: KeyedItem<HTMLElement>[] = [];
+    for (const g of groups) {
+      if (grouped) {
+        const title = folderTitle(g.dir, main);
+        items.push({ key: `\0group:${g.dir}`, sig: JSON.stringify([title, g.open, g.rows.length]), build: () => this.header(g.dir, title, g.open, g.rows.length) });
+      }
+      if (!g.open) continue;
+      for (const { w, label } of g.rows) {
+        const fav = this.favorites.has(w.path);
+        const d = this.details.get(w.path);
+        const age = d?.time ? shortAge(d.time, Date.now() / 1000) : "";
+        items.push({ key: w.path, sig: JSON.stringify([w, label, fav, d, age]), build: () => this.row(w, label, fav, d, age) });
+      }
+    }
+    if (!groups.length) {
       const text = this.worktrees.length ? "No worktree matches" : "No worktrees";
       items.push({ key: "\0empty", sig: text, build: () => h("div", { class: "worktree-empty muted-inline" }, text) });
     }
@@ -111,8 +147,32 @@ export class WorktreePanel {
     for (const r of this.list.querySelectorAll<HTMLElement>(".worktree")) r.classList.toggle("selected", r.dataset.path === this.selected);
   }
 
-  private row(w: Worktree, label: string, fav: boolean): HTMLElement {
-    const detail = w.branch ?? (w.detached ? `detached ${w.head?.slice(0, 8) ?? ""}` : w.bare ? "bare" : "");
+  private header(dir: string, title: string, open: boolean, n: number): HTMLElement {
+    const start = title.match(/^.*\/(?=[^/]+\/[^/]+$)/)?.[0] ?? "";
+    const el = h(
+      "div",
+      { class: "group-header worktree-group", "data-dir": dir, title: dir },
+      icon(open ? "chevron-down" : "chevron-right"),
+      // A long path loses its start: the last two folders tell the groups apart.
+      h("span", { class: "worktree-folder" }, h("span", { class: "worktree-folder-start" }, start), h("span", { class: "worktree-folder-end" }, title.slice(start.length))),
+      h("span", { class: "group-count" }, String(n)),
+    );
+    el.addEventListener("click", () => {
+      if (this.closed.has(dir)) this.closed.delete(dir);
+      else this.closed.add(dir);
+      this.render();
+    });
+    return el;
+  }
+
+  private row(w: Worktree, label: string, fav: boolean, d: WorktreeDetails | undefined, age: string): HTMLElement {
+    const branch = w.branch ?? (w.detached ? `detached ${w.head?.slice(0, 8) ?? ""}` : w.bare ? "bare" : "");
+    const purpose = w.prunable ? { text: "The folder is missing", none: true } : worktreePurpose(d);
+    const count = (cls: string, name: IconName, n: number, title: string) => h("span", { class: `worktree-count ${cls}`, title }, icon(name), String(n));
+    const tooltip = [w.path];
+    if (w.locked) tooltip.push("locked");
+    if (w.prunable) tooltip.push("prunable: the folder is missing");
+    if (d?.subjects.length) tooltip.push("", w.main ? "Last commit:" : "Newest commits:", ...d.subjects.map((t) => `• ${t}`));
     const favBtn = h("button", { class: "fav-toggle" + (fav ? " on" : ""), title: fav ? "Remove from favorites" : "Add to favorites" }, icon(fav ? "star-filled" : "star"));
     favBtn.addEventListener("dblclick", (e) => e.stopPropagation());
     favBtn.addEventListener("click", (e) => {
@@ -124,13 +184,27 @@ export class WorktreePanel {
       {
         class: "branch worktree" + (w.current ? " current" : "") + (fav ? " favorite" : ""),
         "data-path": w.path,
-        title: `${w.path}${w.locked ? "\nlocked" : ""}${w.prunable ? "\nprunable: the folder is missing" : ""}`,
+        title: tooltip.join("\n"),
       },
-      h("span", { class: "branch-icon" + (w.current ? " current" : "") }, icon("worktree")),
-      h("span", { class: "branch-name" }, label),
-      h("span", { class: "worktree-branch" }, detail),
-      w.prunable ? h("span", { class: "behind" }, "missing") : w.locked ? h("span", { class: "muted-inline", title: "Locked" }, icon("lock")) : "",
-      favBtn,
+      h(
+        "div",
+        { class: "worktree-line" },
+        h("span", { class: "branch-icon" + (w.current ? " current" : "") }, icon("worktree")),
+        h("span", { class: "branch-name" }, label),
+        w.locked ? h("span", { class: "muted-inline", title: "Locked" }, icon("lock")) : "",
+        favBtn,
+        age ? h("span", { class: "worktree-age", title: `Last commit: ${new Date(d!.time * 1000).toLocaleString()}` }, age) : "",
+      ),
+      h("div", { class: "worktree-purpose" + (purpose.none ? " none" : "") }, purpose.text),
+      h(
+        "div",
+        { class: "worktree-line worktree-facts" },
+        h("span", { class: "worktree-branch" }, branch),
+        w.prunable ? h("span", { class: "behind" }, "missing") : "",
+        d?.gone ? h("span", { class: "worktree-gone", title: "The tracked branch is gone from the remote" }, "gone") : "",
+        d?.own ? count("own", "log", d.own, `${d.own} commit${d.own === 1 ? "" : "s"} that the main branch does not have`) : "",
+        d?.changed ? count("changed", "edit", d.changed, `${d.changed} file${d.changed === 1 ? "" : "s"} with changes that are not committed`) : "",
+      ),
     );
     el.addEventListener("click", () => this.select(w.path));
     el.addEventListener("dblclick", () => !w.current && this.onOpen(w));
