@@ -6,6 +6,7 @@ changes-multi 5
 clone 4
 commit-message 3
 compare-branches 3
+compare-commit-checks 8
 compare-refresh 5
 compare-revert 9
 compare-tree 5

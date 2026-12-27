@@ -23,6 +23,17 @@ import { ThreeWayView } from "./three-way-view";
 /** The working tree, as the right side. */
 export const WORKTREE = "\u0000worktree";
 
+/** The boxes that put the files of a changelist into the next commit. */
+export interface CompareChecks {
+  /** Why the boxes cannot change, or "". */
+  disabled: string;
+  /** Null when the changelist does not have the file now. */
+  state: (path: string) => "on" | "part" | "off" | null;
+  set: (paths: string[], on: boolean) => void;
+  /** Calls `fn` when a box can be different. Returns a function that stops the calls. */
+  watch: (fn: () => void) => () => void;
+}
+
 export interface CompareCallbacks {
   /** The names that the two sides can use: branches and tags. */
   refs: string[];
@@ -42,7 +53,7 @@ export interface CompareCallbacks {
   copyText: (text: string) => void;
   /** One changelist of the local changes. With the working tree on the right, the window lists only the
    * files of this changelist. `paths` reads them again at each load. */
-  scope?: { name: string; paths: () => Promise<Set<string>> };
+  scope?: { name: string; paths: () => Promise<Set<string>>; checks?: CompareChecks };
   /** The notes on the working tree. The window shows them, and the user can add notes, while the right
    * side is the working tree. */
   notes?: {
@@ -95,6 +106,19 @@ export async function openCompare(leftRef: string, rightRef: string, cb: Compare
   copySource(filesEl, () => files[selected] && repoPath(files[selected].path));
   const summary = h("span", { class: "muted-inline" }, "");
   const treeBtn = h("button", { class: "icon-button compare-tree-toggle" });
+  /** The boxes for the next commit, while the window shows the files of a changelist. */
+  const checks = () => (right === WORKTREE ? cb.scope?.checks : undefined);
+  /** The files that each box stands for. */
+  const boxPaths = new WeakMap<HTMLInputElement, () => string[]>();
+  const checkBox = (paths: () => string[]) => {
+    const box = h("input", { type: "checkbox", class: "cl-check compare-check" });
+    boxPaths.set(box, paths);
+    // A press on the box does not select the row and does not close the folder.
+    box.addEventListener("mousedown", (e) => e.stopPropagation());
+    box.addEventListener("change", () => checks()?.set(paths(), box.checked));
+    return box;
+  };
+  const allBox = checkBox(() => files.map((f) => f.path));
   // Copy All Notes: the open notes on the files of the window, while the right side is the working tree.
   const copyNotesBtn = h("button", { class: "icon-button compare-copy-notes", title: "Copy All Notes", hidden: true }, icon("copy"));
   copyNotesBtn.addEventListener("click", async () => {
@@ -107,7 +131,7 @@ export async function openCompare(leftRef: string, rightRef: string, cb: Compare
   const grip = h("div", { class: "vgrip" });
   const side = h("div", { class: "compare-side" });
   const sideGrip = rowSplitter(side, commitsEl, () => settings.compareCommitsHeight, (px) => (settings.compareCommitsHeight = px), save);
-  side.append(commitsEl, sideGrip, h("div", { class: "compare-files-title" }, "Changed files ", summary, h("span", { class: "spacer" }), copyNotesBtn, treeBtn), filesEl);
+  side.append(commitsEl, sideGrip, h("div", { class: "compare-files-title" }, allBox, "Changed files ", summary, h("span", { class: "spacer" }), copyNotesBtn, treeBtn), filesEl);
   // The notes of a local change: the list, Copy All and a note on the whole file, under the diff.
   const notesPanel = new NotesPanel((t) => cb.copyText(t));
   notesPanel.el.hidden = true;
@@ -141,6 +165,7 @@ export async function openCompare(leftRef: string, rightRef: string, cb: Compare
   const close = () => {
     unregister();
     stopWatching();
+    stopChecks?.();
     d.setRevert(null);
     d.el.hidden = false;
     three.dispose();
@@ -155,9 +180,13 @@ export async function openCompare(leftRef: string, rightRef: string, cb: Compare
     if (e.key === "Escape" && !document.querySelector(".overlay")) {
       e.preventDefault();
       close();
-    } else if ((e.key === "ArrowDown" || e.key === "ArrowUp") && document.activeElement === filesEl) {
+    } else if ((e.key === "ArrowDown" || e.key === "ArrowUp") && filesEl.contains(document.activeElement)) {
       e.preventDefault();
       void select(Math.max(0, Math.min(files.length - 1, selected + (e.key === "ArrowDown" ? 1 : -1))));
+    } else if (e.key === " " && document.activeElement === filesEl && files[selected] && checks()) {
+      e.preventDefault();
+      const c = checks()!;
+      if (!c.disabled) c.set([files[selected].path], c.state(files[selected].path) !== "on");
     }
   };
   document.addEventListener("keydown", onKey, true);
@@ -304,11 +333,13 @@ export async function openCompare(leftRef: string, rightRef: string, cb: Compare
     const row = h(
       "div",
       {
-        class: "history-row compare-file" + (i === selected ? " selected" : ""),
+        class: "history-row compare-file" + (i === selected ? " selected" : "") + (checks() ? " checkable" : ""),
         "data-index": i,
         title: c.old_path ? `${c.old_path} → ${c.path}` : c.path,
-        style: { paddingLeft: `${8 + depth * 14}px` },
+        // A file has no twisty. In the tree, its box is under the boxes of the folders at its level.
+        style: { paddingLeft: `${8 + depth * 14 + (checks() && !withDir ? 18 : 0)}px` },
       },
+      checks() ? checkBox(() => [c.path]) : "",
       fileIcon(c.path),
       h("span", { class: `rebase-subject ${conflict ? "status-text-conflict" : `status-text-${c.status}`}` }, c.path.slice(slash + 1)),
       h("span", { class: "rebase-author" }, withDir && slash > 0 ? c.path.slice(0, slash) : ""),
@@ -325,10 +356,25 @@ export async function openCompare(leftRef: string, rightRef: string, cb: Compare
     return row;
   };
 
+  /** Sets the boxes and the count of the checked files. The rows keep their elements and the focus. */
+  const paintChecks = () => {
+    const c = checks();
+    allBox.hidden = !c || !files.length;
+    for (const box of c ? side.querySelectorAll<HTMLInputElement>(".compare-check") : []) {
+      const states = (boxPaths.get(box)?.() ?? []).map(c!.state).filter((s) => s !== null);
+      box.checked = states.length > 0 && states.every((s) => s !== "off");
+      box.indeterminate = states.some((s) => s === "part") || (!box.checked && states.some((s) => s === "on"));
+      box.disabled = !!c!.disabled || !states.length;
+      box.title = c!.disabled || (box === allBox ? "Put all files into the commit" : box.indeterminate ? "Some changes stay out of the commit" : "Put into the commit");
+    }
+    const on = c && !c.disabled ? files.filter((f) => ["on", "part"].includes(c.state(f.path) ?? "")).length : files.length;
+    const text = `${on < files.length ? `${on} of ` : ""}${files.length} file${files.length === 1 ? "" : "s"}${cb.scope && right === WORKTREE ? ` in ${cb.scope.name}` : ""}`;
+    if (summary.textContent !== text) summary.textContent = text;
+  };
+  const stopChecks = cb.scope?.checks?.watch(paintChecks);
+
   // The list draws in place: a row that did not change keeps its element.
   const renderFiles = () => {
-    const text = `${files.length} file${files.length === 1 ? "" : "s"}${cb.scope && right === WORKTREE ? ` in ${cb.scope.name}` : ""}`;
-    if (summary.textContent !== text) summary.textContent = text;
     copyNotesBtn.hidden = !cb.notes || right !== WORKTREE;
     if (treeBtn.dataset.tree !== String(settings.compareAsTree)) {
       treeBtn.dataset.tree = String(settings.compareAsTree);
@@ -336,25 +382,28 @@ export async function openCompare(leftRef: string, rightRef: string, cb: Compare
       treeBtn.title = settings.compareAsTree ? "Show as a flat list" : "Group by folder";
     }
     const out: KeyedItem<HTMLElement>[] = [];
-    const file = (c: Change, i: number, depth: number, withDir: boolean) => out.push({ key: `f:${c.path}`, sig: JSON.stringify([c, i, depth, withDir, noteCounts.get(c.path) ?? 0, conflicts.has(c.path)]), build: () => fileRow(c, i, depth, withDir) });
+    const file = (c: Change, i: number, depth: number, withDir: boolean) => out.push({ key: `f:${c.path}`, sig: JSON.stringify([c, i, depth, withDir, noteCounts.get(c.path) ?? 0, conflicts.has(c.path), !!checks()]), build: () => fileRow(c, i, depth, withDir) });
     const paint = () => {
       reconcile(filesEl, out);
       for (const el of filesEl.querySelectorAll<HTMLElement>(".compare-file")) el.classList.toggle("selected", Number(el.dataset.index) === selected);
+      paintChecks();
     };
     if (!settings.compareAsTree) {
       files.forEach((c, i) => file(c, i, 0, true));
       return paint();
     }
     walkTree(buildTree(files.map((c, index) => ({ path: c.path, index }))), collapsed, {
-      dir: (label, full, depth, open, count) => {
+      dir: (label, full, depth, open, count, _viewed, indexes) => {
         // The notes of a closed folder: the sum of its files. An open folder shows its files with their counts.
         let notes = 0;
         if (!open) for (const [p, n] of noteCounts) if (p.startsWith(full.endsWith("/") ? full : `${full}/`)) notes += n;
-        out.push({ key: `d:${full}`, sig: JSON.stringify([label, depth, open, count, notes]), build: () => {
+        const inDir = checks() ? indexes.map((i) => files[i].path) : null;
+        out.push({ key: `d:${full}`, sig: JSON.stringify([label, depth, open, count, notes, inDir]), build: () => {
         const row = h(
           "div",
           { class: "history-row compare-dir", style: { paddingLeft: `${8 + depth * 14}px` }, title: full },
           twisty(open),
+          inDir ? checkBox(() => inDir) : "",
           h("span", { class: "dir-name" }, label),
           h("span", { class: "dir-count" }, String(count)),
           noteBadge(notes),
