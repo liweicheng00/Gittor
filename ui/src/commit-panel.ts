@@ -103,6 +103,7 @@ export class CommitPanel {
   onNewChangeList: () => void = () => {};
   /** Shows the recent commit messages below the anchor. */
   onMessageHistory: (anchor: HTMLElement) => void = () => {};
+  private checkWatchers = new Set<() => void>();
   private signOff: HTMLInputElement;
   private warnings: HTMLElement;
   /** The text of commit.template, for an empty message. */
@@ -332,6 +333,33 @@ export class CommitPanel {
     return this.partial.get(key)?.content ?? null;
   }
 
+  /** The box of a file in a changelist (null: Unversioned Files). Null when the file is not there. */
+  checkState(path: string, list: string | null): "on" | "part" | "off" | null {
+    const f = this.files.find((x) => x.change.path === path && x.list === list);
+    if (!f) return null;
+    if (!this.included.has(f.key)) return "off";
+    return this.partial.has(f.key) ? "part" : "on";
+  }
+
+  /** Checks or clears whole files of a changelist (null: Unversioned Files). */
+  setChecked(paths: string[], list: string | null, on: boolean) {
+    const wanted = new Set(paths);
+    for (const f of this.files) {
+      if (f.list !== list || !wanted.has(f.change.path)) continue;
+      if (on) this.included.add(f.key);
+      else this.included.delete(f.key);
+      this.partial.delete(f.key);
+    }
+    this.render();
+    this.updateTarget();
+  }
+
+  /** Calls `fn` when the checked files can be different. Returns a function that stops the calls. */
+  watchChecks(fn: () => void): () => void {
+    this.checkWatchers.add(fn);
+    return () => this.checkWatchers.delete(fn);
+  }
+
   /** Checks only the files of one changelist. */
   includeOnly(listId: string) {
     this.included = new Set(this.files.filter((f) => f.list === listId).map((f) => f.key));
@@ -497,6 +525,7 @@ export class CommitPanel {
     if (this.commitBtn.textContent !== label) this.commitBtn.textContent = label;
     this.commitBtn.disabled = !this.data || (n === 0 && !this.amend.checked);
     this.pushBtn.disabled = this.commitBtn.disabled;
+    for (const fn of this.checkWatchers) fn();
   }
 
   private scheduleSave() {

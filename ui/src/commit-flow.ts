@@ -268,5 +268,12 @@ commitPanel.onActivate = (f) => {
     const list = f.list === null ? local.unversioned : (local.lists.find((l) => l.id === f.list)?.changes.map((c) => c.path) ?? []);
     return new Set(list);
   };
-  compareBranches(currentBranch() ?? "HEAD", WORKTREE, f.change.path, { name, paths });
+  // The boxes of the window are the boxes of the Changes tab.
+  const checks = {
+    disabled: f.list === IGNORE_LIST ? "A file in .ignore stays out of commits" : "",
+    state: (path: string) => commitPanel.checkState(path, f.list),
+    set: (list: string[], on: boolean) => commitPanel.setChecked(list, f.list, on),
+    watch: (fn: () => void) => commitPanel.watchChecks(fn),
+  };
+  compareBranches(currentBranch() ?? "HEAD", WORKTREE, f.change.path, { name, paths, checks });
 };

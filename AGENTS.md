@@ -79,6 +79,8 @@ Monaco. These notes hold what earlier sessions learned. Read them before you cha
   A drag of a changelist header moves all its files. A drop counts on the header or on any row under it,
   up to the next header (the `drop` handler of `.commit-tree` in `commit-panel.ts`); Unversioned Files
   takes no drop. A changelist dropped on itself moves nothing.
+  The Compare window of a changelist has the same boxes (`CompareChecks` in `compare-view.ts`). The commit
+  panel keeps the checked files; the window only reads and sets them, so the two never differ.
 - Submodules: `Repo::submodules` reads all of them with three git commands (`.gitmodules`, the index,
   `git status --porcelain=v2`). The Submodules section is `submodule-panel.ts` and `submodule-flow.ts`.
   It is under the commit message of the Changes tab (`shell.ts` puts it there); `Mod+6` opens it.
