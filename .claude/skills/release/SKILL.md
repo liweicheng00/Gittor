@@ -98,6 +98,8 @@ Do not commit the notes alone. `release.sh` adds them to the release commit.
      the new commit. This is not a force push.
    - The macOS build fails for a reason outside the code (the notarization service, the network): use
      "Re-run failed jobs" on the run. The tag stays.
+   - "The job was not acquired by Runner": GitHub had no free macOS machine, and the build did not start.
+     Use "Re-run failed jobs". The tag stays.
    - Never move a tag that has a published release. Release the next patch version instead.
 
 ## 5. After the release

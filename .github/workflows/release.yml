@@ -65,7 +65,8 @@ jobs:
 
   macos:
     needs: [checks, security]
-    runs-on: macos-latest
+    # The arm64 runners (macos-latest) often have no free machine. The app is universal on both kinds.
+    runs-on: macos-26-intel
     # With a required reviewer on this environment (Settings › Environments), the job waits for an
     # approval before it gets the secrets. The approval comes after the checks above.
     environment: release
