@@ -260,12 +260,13 @@ export class NoteLayer {
       this.opened.delete(n.id);
       void this.handlers?.resolve(n.id, !n.resolved);
     });
-    // An opened resolved note can go back to its icon.
-    const fold = h("button", { class: "icon-button note-card-fold", title: "Show only the icon" }, icon("up"));
-    fold.addEventListener("click", () => {
+    // An opened resolved note goes back to its icon with its button, or with a click on its header.
+    const close = () => {
       this.opened.delete(n.id);
       this.render();
-    });
+    };
+    const fold = h("button", { class: "icon-button note-card-fold", title: "Show only the icon" }, icon("up"));
+    fold.addEventListener("click", close);
     const copy = h("button", { class: "icon-button note-card-copy", title: "Copy" }, icon("copy"));
     copy.addEventListener("click", () => this.handlers?.copy(n));
     const edit = h("button", { class: "icon-button note-card-edit", title: "Edit" }, icon("edit"));
@@ -291,6 +292,20 @@ export class NoteLayer {
         this.startEdit(n);
       });
     }
+    const head = h(
+      "div",
+      { class: "note-card-head", title: n.resolved ? "Resolved. Click to show only the icon" : "" },
+      icon(n.resolved ? "resolved" : "note"),
+      h("span", {}, `L${lineRange(n)}`),
+      n.outdated ? h("span", { class: "note-card-tag" }, "outdated") : "",
+      h("span", { class: "note-card-time" }, formatDate(n.time)),
+      h("span", { class: "note-card-actions" }, n.resolved ? fold : "", editing ? "" : edit, resolve, copy, del),
+    );
+    if (n.resolved && !editing) {
+      head.addEventListener("click", (e) => {
+        if (!(e.target as HTMLElement).closest("button")) close();
+      });
+    }
     return h(
       "div",
       {
@@ -298,7 +313,7 @@ export class NoteLayer {
         "data-line": n.line,
         title: n.outdated ? "The file changed after this note. The line can be another line now." : "",
       },
-      h("div", { class: "note-card-head" }, icon("note"), h("span", {}, `L${lineRange(n)}`), n.outdated ? h("span", { class: "note-card-tag" }, "outdated") : "", n.resolved ? h("span", { class: "note-card-tag" }, "resolved") : "", h("span", { class: "spacer" }), h("span", {}, formatDate(n.time)), n.resolved ? fold : "", editing ? "" : edit, resolve, copy, del),
+      head,
       body,
     );
   }
