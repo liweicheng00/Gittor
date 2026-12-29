@@ -124,9 +124,33 @@ await page.click(`${win} .note-card:has-text('Ask the agent') .note-card-resolve
 await within("a resolved note shows its icon only", async () => (await cards()).length === 0 && (await chips()).length === 1);
 await shot("ln2-resolved");
 await page.click(`${win} .note-chip`);
-await within("a click on the icon shows the note", async () => (await cards()).some((t) => t.includes("resolved")));
+await within("a click on the icon shows the note", async () => (await page.$$(`${win} .note-card.resolved`)).length === 1);
+// The card hides the text under it, and its buttons stay in it, also in a narrow window.
+const cardLook = () => page.$eval(`${win} .note-card.resolved`, (c) => {
+  const r = c.getBoundingClientRect();
+  const inside = [...c.querySelectorAll("button")].every((b) => {
+    const x = b.getBoundingClientRect();
+    return x.left >= r.left && x.right <= r.right && x.top >= r.top && x.bottom <= r.bottom;
+  });
+  const paint = document.createElement("canvas").getContext("2d");
+  paint.fillStyle = getComputedStyle(c).backgroundColor;
+  paint.fillRect(0, 0, 1, 1);
+  return { inside, opaque: getComputedStyle(c).opacity === "1" && paint.getImageData(0, 0, 1, 1).data[3] === 255 };
+});
+for (const width of [1600, 1000]) {
+  await page.setViewportSize({ width, height: 1000 });
+  await within(`at ${width} px, the resolved card is opaque and holds its buttons`, async () => {
+    const c = await cardLook();
+    return c.inside && c.opaque;
+  });
+  await shot(`ln2-resolved-open-${width}`);
+}
 await page.click(`${win} .note-card .note-card-fold`);
 await within("the fold button shows the icon again", async () => (await cards()).length === 0 && (await chips()).length === 1);
+await page.click(`${win} .note-chip`);
+await page.click(`${win} .note-card.resolved .note-card-time`);
+await within("a click on the header shows the icon again", async () => (await cards()).length === 0 && (await chips()).length === 1);
+await page.setViewportSize({ width: 1600, height: 1000 });
 await page.click(`${win} .compare-copy-notes`);
 await within("the button leaves out the resolved note", async () => (await clipboard()) === "arith.rs:1\nCheck the overflow");
 await closeCompare();

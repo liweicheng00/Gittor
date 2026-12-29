@@ -932,8 +932,6 @@ textarea.dialog-input { font-family: var(--mono, ui-monospace, monospace); font-
 .review-notes-list { overflow: auto; flex: 1; min-height: 0; }
 .review-note { display: flex; gap: 8px; align-items: baseline; padding: 3px 10px; cursor: pointer; font-size: 12px; }
 .review-note:hover { background: var(--hover); }
-.review-note.outdated .review-note-body { opacity: 0.6; }
-.review-note.resolved .review-note-body { opacity: 0.55; }
 .review-note-resolved { color: var(--added); display: inline-flex; }
 .review-note-line-no { font-family: var(--mono, monospace); color: var(--tag); }
 .review-note-body { flex: 1; white-space: pre-wrap; }
@@ -945,12 +943,17 @@ textarea.dialog-input { font-family: var(--mono, ui-monospace, monospace); font-
 .note-layer { position: absolute; top: 0; left: 0; pointer-events: none; overflow: hidden; }
 .note-chip { position: absolute; display: flex; align-items: center; justify-content: center; width: 22px; height: 18px; padding: 0; pointer-events: auto; border: 1px solid var(--border); border-radius: 9px; background: var(--panel); color: var(--added); cursor: pointer; }
 .note-chip:hover { background: var(--hover); }
-.note-card.resolved { border-left-color: var(--added); opacity: 0.85; }
+/* A card hides the text of the editor under it, so it has no opacity. Green is a resolved note. */
+.note-card.resolved { border-color: var(--added); background: color-mix(in srgb, var(--added) 12%, var(--bg)); }
+.note-card.resolved .note-card-head { cursor: pointer; }
+.note-card.resolved .note-card-head > .icon { color: var(--added); }
 .note-card-resolve.on { color: var(--added); }
 .note-range { background: color-mix(in srgb, #e6aa1e 14%, transparent); }
-.note-card { position: absolute; width: 300px; max-width: 45%; pointer-events: auto; padding: 4px 8px 6px; border: 1px solid var(--border); border-left: 3px solid #e6aa1e; border-radius: 4px; background: var(--panel); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18); font-size: 12px; color: var(--fg); }
-.note-card.outdated { opacity: 0.7; }
-.note-card-head { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: 11px; }
+.note-card { position: absolute; width: 300px; min-width: min(190px, 80%); max-width: 45%; pointer-events: auto; padding: 4px 8px 6px; border: 1px solid var(--border); border-left: 3px solid #e6aa1e; border-radius: 4px; background: var(--panel); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18); font-size: 12px; color: var(--fg); }
+/* In a narrow editor, the buttons go to a second line. They must stay in the card. */
+.note-card-head { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; color: var(--muted); font-size: 11px; }
+.note-card-time { white-space: nowrap; }
+.note-card-actions { display: flex; flex-wrap: wrap; margin-left: auto; }
 .note-card-head .icon-button { padding: 0 2px; }
 .note-card-tag { padding: 0 4px; border-radius: 3px; background: var(--hover); }
 .note-card-text { white-space: pre-wrap; overflow: hidden; max-height: 4.6em; overflow-wrap: anywhere; }
